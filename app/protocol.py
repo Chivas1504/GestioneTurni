@@ -105,6 +105,8 @@ def normalise_doctor_state(doctor_state: dict[str, Any], *, expected_doctor_id: 
     patient_prefix = clean_queue_prefix(doctor_state.get("patient_prefix", ""))
     queue_mode = clean_queue_mode(doctor_state.get("queue_mode", "number"))
     current_surname = clean_surname(doctor_state.get("current_surname", ""))
+    # Ora dell'ultimo "Richiama": il display ripete suono e lampeggio quando aumenta.
+    recalled_at = _normalise_optional_timestamp(doctor_state.get("recalled_at"))
 
     # Un timer senza paziente/avvio non è valido. In quel caso puliamo anche
     # l'eventuale stato di pausa ricevuto dalla rete.
@@ -126,6 +128,7 @@ def normalise_doctor_state(doctor_state: dict[str, Any], *, expected_doctor_id: 
         "patient_number": patient_number,
         "patient_prefix": patient_prefix,
         "patient_paused_at": patient_paused_at,
+        "recalled_at": recalled_at,
         "online": bool(doctor_state.get("online", True)),
         "updated_at": updated_at,
     }
@@ -138,6 +141,7 @@ def create_empty_doctor_state(doctor_id: str) -> dict[str, Any]:
         "queue_mode": "number", "current_surname": "",
         "number": 0, "queue_active": False, "patient_started_at": None,
         "patient_number": None, "patient_prefix": "", "patient_paused_at": None,
+        "recalled_at": None,
         "online": False, "updated_at": 0.0,
     }
 

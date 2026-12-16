@@ -380,6 +380,10 @@ DISPLAY_HTML = r"""<!doctype html>
             overflow: hidden;
         }
         .card { border: 1px solid #dfe7ec; border-top: 7px solid #147d75; }
+        /* Nuova chiamata o "Richiama": la scheda lampeggia per qualche secondo. */
+        @-webkit-keyframes callFlash { 0%, 100% { background-color: #ffffff; } 50% { background-color: #ffe9a8; } }
+        @keyframes callFlash { 0%, 100% { background-color: #ffffff; } 50% { background-color: #ffe9a8; } }
+        .card.flash { border-top-color: #e0a100; -webkit-animation: callFlash 1s ease-in-out 6; animation: callFlash 1s ease-in-out 6; }
         .doctor-name { width: 100%; font-size: 56px; font-size: clamp(32px, 4vw, 70px); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
         .called { width: 100%; color: #667d89; font-size: 22px; font-size: clamp(15px, 1.4vw, 25px); font-weight: 600; letter-spacing: .18em; margin-top: 3vh; text-align: center; }
         .number { display: block; width: 100%; color: #147d75; font-size: 260px; font-size: clamp(170px, 25vh, 360px); line-height: .95; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; margin-left: 0; margin-right: 0; }
@@ -476,7 +480,10 @@ DISPLAY_HTML = r"""<!doctype html>
 
     var audioEnabled = false;
     var previousTurns = {};
+    var previousRecalls = {};
     var previousTurnsReady = false;
+    var flashUntil = {};
+    var FLASH_MS = 6000;
 
     var currentOrigin = window.location.protocol + "//" + window.location.host;
     var activeBase = currentOrigin;
@@ -846,8 +853,9 @@ DISPLAY_HTML = r"""<!doctype html>
         var mode = trimText(doctor.queue_mode || "number").toLowerCase();
         var label = mode === "surname" ? "PAZIENTE CHIAMATO" : "NUMERO CHIAMATO";
         var valueClass = mode === "surname" ? " surname-value" : "";
+        var flashClass = (flashUntil[trimText(doctor.doctor_id || "")] || 0) > new Date().getTime() ? " flash" : "";
 
-        return "<div class=\"card " + escapeHtml(doctor.doctor_id) + "\" style=\"width:100%;height:100%;text-align:center;float:none;margin:0;\">" +
+        return "<div class=\"card " + escapeHtml(doctor.doctor_id) + flashClass + "\" style=\"width:100%;height:100%;text-align:center;float:none;margin:0;\">" +
             "<div class=\"doctor-name\" style=\"width:100%;text-align:center;\">" + escapeHtml(doctor.doctor_name || "Medico") + "</div>" +
             "<div class=\"called\" style=\"width:100%;text-align:center;\">" + escapeHtml(label) + "</div>" +
             "<div class=\"number legacy-number" + valueClass + "\" align=\"center\" style=\"display:block;width:100%;text-align:center;margin-left:auto;margin-right:auto;\">" + escapeHtml(displayValue(doctor)) + "</div>" +
@@ -892,6 +900,8 @@ DISPLAY_HTML = r"""<!doctype html>
 
     function updateTurnSound(activeDoctors) {
         var nextTurns = {};
+        var nextRecalls = {};
+        var recallValue;
         var changed = false;
         var index;
         var doctor;
@@ -902,16 +912,21 @@ DISPLAY_HTML = r"""<!doctype html>
             doctor = activeDoctors[index];
             doctorId = trimText(doctor.doctor_id || ("doctor" + index));
             turnValue = displayValue(doctor);
+            recallValue = Number(doctor.recalled_at) || 0;
             nextTurns[doctorId] = turnValue;
+            nextRecalls[doctorId] = recallValue;
 
             if (previousTurnsReady &&
                     typeof previousTurns[doctorId] !== "undefined" &&
-                    previousTurns[doctorId] !== turnValue) {
+                    (previousTurns[doctorId] !== turnValue ||
+                     recallValue > (previousRecalls[doctorId] || 0))) {
                 changed = true;
+                flashUntil[doctorId] = new Date().getTime() + FLASH_MS;
             }
         }
 
         previousTurns = nextTurns;
+        previousRecalls = nextRecalls;
         previousTurnsReady = true;
 
         if (changed) {
