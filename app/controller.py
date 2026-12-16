@@ -686,6 +686,20 @@ class AppController(QObject):
                 self.get_local_number()
             )
 
+    def can_recall(self) -> bool:
+        if not self.queue_active:
+            return False
+        if self.queue_mode == "surname":
+            return bool(self.current_surname)
+        return self.get_local_number() > 0
+
+    def recall_current(self) -> None:
+        """Richiama il paziente attuale: non cambia numero, timer o storico."""
+        if not self.can_recall():
+            return
+        LOGGER.info("Richiamo chiamata attuale %s", self.doctor_id)
+        self.shared_state.recall_local()
+
     def get_current_surname(self) -> str:
         return self.current_surname
 

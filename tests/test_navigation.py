@@ -1,6 +1,10 @@
 """Navigation must preserve the visit; changing calling mode must propagate."""
+import sys
 import unittest
-import test_reliability as support
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_reliability as support  # noqa: E402  (prepara anche i percorsi)
 from app.controller import AppController
 from app.window import MainWindow
 from main import prepare_account_config
@@ -31,6 +35,31 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.window.current_page, 'history')
         self.controller.history_window.close_button.click()
         self.assertEqual(self.window.current_page, 'home')
+
+    def test_recall_and_keyboard_shortcuts(self):
+        card = self.window.doctor_card
+        self.assertFalse(card.recall_button.isEnabled(), 'nessun richiamo a coda chiusa')
+        self.controller.set_queue_active(True)
+        support.APP.processEvents()
+        self.window.next_shortcut.activated.emit()  # F9
+        self.assertEqual(self.controller.get_local_number(), 1)
+        self.assertTrue(card.recall_button.isEnabled())
+        timer = self.controller.get_current_patient_timer()
+        self.assertIsNone(self.controller.get_local_state()['recalled_at'])
+        card.recall_button.click()
+        first = self.controller.get_local_state()['recalled_at']
+        self.assertIsNotNone(first)
+        self.window.recall_shortcut.activated.emit()  # F8
+        self.assertGreater(self.controller.get_local_state()['recalled_at'], first)
+        self.assertEqual(self.controller.get_local_number(), 1, 'il richiamo non cambia numero')
+        self.assertEqual(timer, self.controller.get_current_patient_timer(), 'né il timer')
+        self.window.show_page('history')
+        self.window.next_shortcut.activated.emit()
+        self.assertEqual(self.controller.get_local_number(), 1, 'F9 attivo solo in Ambulatorio')
+        self.window.show_page('home')
+        self.controller.set_queue_active(False)
+        support.APP.processEvents()
+        self.assertFalse(card.recall_button.isEnabled())
 
     def test_home_mode_saves_and_cannot_be_reverted_by_settings_draft(self):
         self.window.show_page('settings')

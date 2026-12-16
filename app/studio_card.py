@@ -18,6 +18,7 @@ class StudioCard(QFrame):
 
     number_changed = Signal(int, str)
     surname_changed = Signal(str)
+    recall_requested = Signal()
 
     def __init__(
         self,
@@ -33,6 +34,7 @@ class StudioCard(QFrame):
         self._queue_prefix = self._clean_prefix(queue_prefix)
         self._queue_mode = self._clean_queue_mode(queue_mode)
         self._surname = self._clean_surname(current_surname)
+        self._recall_enabled = False
 
         self.setObjectName("studioCard")
         self._compact_mode = False
@@ -93,10 +95,13 @@ class StudioCard(QFrame):
         self.increment_button = QPushButton("Chiama successivo  +1")
         self.increment_button.setObjectName("studioIncrementButton")
         self.increment_button.setFixedHeight(46)
+        self.increment_button.setToolTip("Chiama il prossimo numero (tasto F9)")
         self.increment_button.clicked.connect(self.increment)
+        self.recall_button = self._make_recall_button()
         numbers = QHBoxLayout()
         numbers.setSpacing(10)
         numbers.addWidget(self.decrement_button, 1)
+        numbers.addWidget(self.recall_button, 1)
         numbers.addWidget(self.increment_button, 2)
 
         self.manual_number_input = QLineEdit()
@@ -122,7 +127,9 @@ class StudioCard(QFrame):
         self.surname_button.clicked.connect(self.call_surname)
         surnames = QHBoxLayout()
         surnames.setSpacing(10)
+        self.surname_recall_button = self._make_recall_button()
         surnames.addWidget(self.surname_input, 2)
+        surnames.addWidget(self.surname_recall_button, 1)
         surnames.addWidget(self.surname_button, 1)
         self.reset_button = QPushButton()
         self.reset_button.setObjectName("studioResetButton")
@@ -146,6 +153,30 @@ class StudioCard(QFrame):
         self.main_layout.addLayout(numbers)
         self.main_layout.addLayout(surnames)
         self.main_layout.addLayout(footer)
+
+    def _make_recall_button(self) -> QPushButton:
+        button = QPushButton("Richiama")
+        button.setObjectName("studioRecallButton")
+        button.setFixedHeight(46)
+        button.setToolTip("Ripete suono e lampeggio sul display senza cambiare chiamata (tasto F8)")
+        button.clicked.connect(self.recall)
+        return button
+
+    def recall(self) -> None:
+        if self._recall_enabled and self._has_call():
+            self.recall_requested.emit()
+
+    def set_recall_enabled(self, enabled: bool) -> None:
+        self._recall_enabled = bool(enabled)
+        self._refresh_recall_buttons()
+
+    def _has_call(self) -> bool:
+        return bool(self._surname) if self._queue_mode == "surname" else self._number > 0
+
+    def _refresh_recall_buttons(self) -> None:
+        enabled = self._recall_enabled and self._has_call()
+        self.recall_button.setEnabled(enabled)
+        self.surname_recall_button.setEnabled(enabled)
 
     def increment(self) -> None:
         if self._queue_mode != "number":
@@ -178,6 +209,7 @@ class StudioCard(QFrame):
         self.number_label.setText(self._formatted_value())
         self._fit_value_font()
         self.surname_input.clear()
+        self._refresh_recall_buttons()
         self.surname_changed.emit(self._surname)
 
     def confirm_reset(self) -> None:
@@ -206,6 +238,7 @@ class StudioCard(QFrame):
             self._surname = ""
             self.number_label.setText(self._formatted_value())
             self._fit_value_font()
+            self._refresh_recall_buttons()
             self.surname_changed.emit("")
             return
         self._set_number_from_user(0, action="reset")
@@ -218,6 +251,7 @@ class StudioCard(QFrame):
         if self._queue_mode == "number":
             self.number_label.setText(self._formatted_value())
         self._fit_value_font()
+        self._refresh_recall_buttons()
 
     def set_surname(self, surname: str) -> None:
         clean_surname = self._clean_surname(surname)
@@ -227,6 +261,7 @@ class StudioCard(QFrame):
         if self._queue_mode == "surname":
             self.number_label.setText(self._formatted_value())
         self._fit_value_font()
+        self._refresh_recall_buttons()
 
     def set_queue_prefix(self, queue_prefix: str) -> None:
         clean_prefix = self._clean_prefix(queue_prefix)
@@ -255,6 +290,7 @@ class StudioCard(QFrame):
         self._number = safe_number
         self.number_label.setText(self._formatted_value())
         self._fit_value_font()
+        self._refresh_recall_buttons()
         self.number_changed.emit(self._number, action)
 
     def _refresh_mode_ui(self) -> None:
@@ -263,8 +299,11 @@ class StudioCard(QFrame):
         self.increment_button.setVisible(not surname_mode)
         self.manual_number_input.setVisible(not surname_mode)
         self.manual_number_button.setVisible(not surname_mode)
+        self.recall_button.setVisible(not surname_mode)
         self.surname_input.setVisible(surname_mode)
+        self.surname_recall_button.setVisible(surname_mode)
         self.surname_button.setVisible(surname_mode)
+        self._refresh_recall_buttons()
         self.reset_button.setText("Cancella chiamata" if surname_mode else "Azzera numero")
         self.value_caption.setText("PAZIENTE CHIAMATO" if surname_mode else "NUMERO CHIAMATO")
         self.mode_badge.setText("Appuntamenti" if surname_mode else "Numeri")
@@ -296,6 +335,9 @@ class StudioCard(QFrame):
             QPushButton { border-radius: 8px; font-size: 14px; font-weight: 600; padding: 7px 12px; }
             QPushButton#studioDecrementButton { background: #f3f6f8; color: #536c7a; border: 1px solid #dfe7ec; }
             QPushButton#studioDecrementButton:hover { background: #e8f0f3; }
+            QPushButton#studioRecallButton { background: #fff7e8; color: #8a5a12; border: 1px solid #f0d9ad; }
+            QPushButton#studioRecallButton:hover { background: #fdeccc; }
+            QPushButton#studioRecallButton:disabled { background: #f7f9fa; color: #b5c2c9; border-color: #e8eef1; }
             QPushButton#studioIncrementButton, QPushButton#studioSurnameButton { background: #147d75; color: #ffffff; border: 1px solid #147d75; }
             QPushButton#studioIncrementButton:hover, QPushButton#studioSurnameButton:hover { background: #106c65; }
             QPushButton#studioIncrementButton:pressed, QPushButton#studioSurnameButton:pressed { background: #0c5b55; }

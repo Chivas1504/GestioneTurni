@@ -80,6 +80,21 @@ class SharedState(QObject):
             self.local_state_changed.emit(local_copy)
         self.state_changed.emit(all_copy)
 
+    def recall_local(self) -> None:
+        """Segnala ai display di ripetere la chiamata attuale (suono e lampeggio)."""
+        with self._lock:
+            current = self.get_doctor(self.local_doctor_id)
+            now = time.time()
+            # Sempre crescente, anche con due richiami nello stesso istante.
+            previous = float(current.get("recalled_at") or 0.0)
+            current["recalled_at"] = max(now, previous + 0.001)
+            current["updated_at"] = now
+            self._state[self.local_doctor_id] = normalise_doctor_state(current, expected_doctor_id=self.local_doctor_id)
+            local_copy = deepcopy(self._state[self.local_doctor_id])
+            all_copy = deepcopy(self._state)
+        self.local_state_changed.emit(local_copy)
+        self.state_changed.emit(all_copy)
+
     def update_local_patient_timer(
         self,
         *,

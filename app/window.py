@@ -184,6 +184,10 @@ class MainWindow(QMainWindow):
         self.doctor_card.surname_changed.connect(
             self.controller.set_surname
         )
+        self.doctor_card.recall_requested.connect(
+            self.controller.recall_current
+        )
+        self.doctor_card.set_recall_enabled(self.queue_active)
 
     def _build_patient_timer(self) -> None:
         self.patient_timer_label = QLabel()
@@ -550,6 +554,20 @@ class MainWindow(QMainWindow):
             lambda: self.controller.open_settings(self)
         )
 
+        # Tasti rapidi per chiamare senza mouse, attivi solo nella pagina Ambulatorio.
+        self.next_shortcut = QShortcut(QKeySequence("F9"), self)
+        self.next_shortcut.activated.connect(self._shortcut_next)
+        self.recall_shortcut = QShortcut(QKeySequence("F8"), self)
+        self.recall_shortcut.activated.connect(self._shortcut_recall)
+
+    def _shortcut_next(self) -> None:
+        if self.current_page == "home" and self.queue_mode == "number":
+            self.doctor_card.increment()
+
+    def _shortcut_recall(self) -> None:
+        if self.current_page == "home":
+            self.doctor_card.recall()
+
     def open_about(self) -> None:
         AboutDialog(self).exec()
 
@@ -910,6 +928,7 @@ class MainWindow(QMainWindow):
             self.update_queue_ui()
 
     def update_queue_ui(self) -> None:
+        self.doctor_card.set_recall_enabled(self.queue_active)
         if self.queue_active:
             self.queue_status_label.setText(
                 "● Coda attiva"
