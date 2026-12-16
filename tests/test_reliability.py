@@ -16,9 +16,14 @@ import urllib.request
 from contextlib import contextmanager
 from queue import Queue, Empty
 
+import sys
+
 socket.setdefaulttimeout(3)
 
-_TEST_ROOT = Path(__file__).resolve().parents[1] / ".tools" / "tests"
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+_TEST_ROOT = _PROJECT_ROOT / "build" / "test-tmp"
 _TEST_ROOT.mkdir(parents=True, exist_ok=True)
 tempfile.tempdir = str(_TEST_ROOT)
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="GestioneTurni_tests_", dir=_TEST_ROOT)

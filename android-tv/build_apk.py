@@ -10,11 +10,14 @@ import argparse
 import os
 from pathlib import Path
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+
+from tv_version import read_version
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
@@ -75,7 +78,10 @@ def build(java_home: Path, sdk: Path, cache: Path):
     if platform is None or not tools.is_dir():
         raise RuntimeError("Servono Android SDK Platform 36 e Build Tools 36.0.0.")
 
-    build_dir = PROJECT / ".tools" / "android-build"
+    version_code, version_name = read_version()
+    build_dir = ROOT / "build" / "apk-manuale"
+    # Si riparte sempre da zero: classi di file Java eliminati non devono finire nell'APK.
+    shutil.rmtree(build_dir, ignore_errors=True)
     classes, tests, compiled_res, dex_dir = [build_dir / name for name in ["classes", "tests", "resources", "dex"]]
     for path in [classes, tests, compiled_res, dex_dir]:
         path.mkdir(parents=True, exist_ok=True)
@@ -100,8 +106,8 @@ def build(java_home: Path, sdk: Path, cache: Path):
     manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml")
     root = manifest.getroot()
     root.set("package", "it.gestioneturni.tv")
-    root.set("{" + ANDROID + "}versionCode", "2")
-    root.set("{" + ANDROID + "}versionName", "1.1.0")
+    root.set("{" + ANDROID + "}versionCode", str(version_code))
+    root.set("{" + ANDROID + "}versionName", version_name)
     uses_sdk = ET.Element("uses-sdk", {"{" + ANDROID + "}minSdkVersion": "23",
                                       "{" + ANDROID + "}targetSdkVersion": "36"})
     root.insert(0, uses_sdk)
@@ -163,7 +169,7 @@ def build(java_home: Path, sdk: Path, cache: Path):
              "-validity", "10000", "-dname", "CN=Gestione Turni TV, O=Gestione Turni, C=IT",
              "-storetype", "PKCS12", "-keystore", keystore,
              "-storepass:env", "GESTIONE_TV_SIGN_PASSWORD", "-keypass:env", "GESTIONE_TV_SIGN_PASSWORD"], env=signing_env)
-    output = ROOT / "output" / "GestioneTurniTV-1.1.0.apk"
+    output = ROOT / "output" / f"GestioneTurniTV-{version_name}.apk"
     output.parent.mkdir(exist_ok=True)
     apksigner = [java, "-jar", tools / "lib/apksigner.jar"]
     run([*apksigner, "sign", "--ks", keystore, "--ks-key-alias", "gestioneturni-tv",
