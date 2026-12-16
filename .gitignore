@@ -22,7 +22,6 @@ Thumbs.db
 data/
 *.csv
 Installer/
-.tools/
 android-tv/.gradle/
 android-tv/.gradle-user/
 android-tv/local.properties

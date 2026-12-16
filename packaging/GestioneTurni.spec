@@ -4,13 +4,32 @@ from pathlib import Path
 import sys
 
 
-PROJECT_ROOT = Path(SPECPATH)
+PROJECT_ROOT = Path(SPECPATH).parent
 ICON_FILE = PROJECT_ROOT / "assets" / "gestione_turni.ico"
-VERSION_FILE = PROJECT_ROOT / "version_info.txt"
+
+# Unica fonte della versione: app/version.py. Il file di risorse Windows
+# viene generato qui a ogni compilazione, partendo dal modello.
+sys.path.insert(0, str(PROJECT_ROOT))
+from app.version import APP_AUTHOR, APP_COPYRIGHT, APP_DESCRIPTION, APP_NAME, APP_VERSION
+
+_numbers = tuple(int(part) for part in APP_VERSION.split(".")) + (0,)
+VERSION_FILE = Path(workpath) / "version_info.txt"
+VERSION_FILE.parent.mkdir(parents=True, exist_ok=True)
+VERSION_FILE.write_text(
+    (Path(SPECPATH) / "version_info_modello.txt").read_text(encoding="utf-8")
+    .replace("{NUMERI}", repr(_numbers))
+    .replace("{VERSIONE4}", ".".join(map(str, _numbers)))
+    .replace("{VERSIONE}", APP_VERSION)
+    .replace("{AUTORE}", APP_AUTHOR)
+    .replace("{DESCRIZIONE}", APP_DESCRIPTION)
+    .replace("{NOME}", APP_NAME)
+    .replace("{COPYRIGHT}", APP_COPYRIGHT),
+    encoding="utf-8",
+)
 
 
 a = Analysis(
-    ["main.py"],
+    [str(PROJECT_ROOT / "main.py")],
     pathex=[str(PROJECT_ROOT)],
     binaries=[],
     datas=[

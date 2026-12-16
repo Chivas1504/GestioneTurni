@@ -1,0 +1,48 @@
+# Gestione Turni
+
+Eliminacode per studio medico: programma per i PC dei medici (Windows) e app per
+la TV della sala d'attesa (Android / Fire TV).
+
+## Struttura
+
+| Cartella / file | Contenuto |
+|---|---|
+| `main.py`, `app/` | Programma PC (Python + PySide6) |
+| `assets/` | Icone |
+| `tests/` | Test del programma PC e del display |
+| `packaging/` | Configurazione PyInstaller e installer Inno Setup |
+| `scripts/` | Comandi per test e compilazione |
+| `android-tv/` | App TV, installer Fire TV per Windows e relativi test |
+| `docs/` | Guida TV e aggiornamenti; `docs/storico/` note delle versioni vecchie |
+| `Installer/` | Setup generati (non in git) |
+| `build/`, `dist/` | File temporanei di compilazione (non in git, si possono cancellare) |
+| `data/` | Dati di vecchie versioni, usati solo per la migrazione (non in git) |
+
+I dati reali dello studio non stanno qui ma in `%LOCALAPPDATA%\GestioneTurni`.
+
+## Comandi
+
+Dalla cartella del progetto, in PowerShell:
+
+```powershell
+# Tutti i test (PC, display, installer TV)
+.\scripts\test_tutto.ps1
+
+# Programma PC: test, eseguibile, prova di avvio, installer in Installer\
+.\scripts\build_windows.ps1
+
+# App TV: APK firmato, poi ZIP da consegnare, poi verifica dello ZIP
+python -B android-tv\build_apk.py --java-home "C:\Users\matti\AppData\Local\Programs\Microsoft\jdk-21.0.13.102-hotspot"
+python -B android-tv\build_firetv_package.py
+python -B android-tv\tests\verify_firetv_package.py
+```
+
+## Nuova versione
+
+- **PC:** cambiare solo `APP_VERSION` in `app/version.py`. Eseguibile e installer
+  la leggono da lì.
+- **TV:** cambiare solo `versionCode` (+1) e `versionName` in
+  `android-tv/app/build.gradle.kts`. APK, ZIP, installer e app la leggono da lì.
+
+La chiave di firma della TV è in `android-tv/private-signing/` (non in git).
+**Non perderla:** senza di lei la TV non accetta aggiornamenti dell'app.

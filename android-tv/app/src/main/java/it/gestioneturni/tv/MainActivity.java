@@ -45,6 +45,16 @@ public class MainActivity extends Activity {
         failed();
     };
 
+    /** Versione letta dal pacchetto installato (definita solo in build.gradle.kts). */
+    private String versionName() {
+        try {
+            String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return name == null ? "" : name;
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         preferences = getSharedPreferences("display", MODE_PRIVATE);
@@ -60,7 +70,7 @@ public class MainActivity extends Activity {
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
         status.setTextSize(14);
-        status.setText("Gestione Turni TV · protezione schermo attiva nell'app");
+        status.setText("Gestione Turni TV " + versionName() + " · protezione schermo attiva nell'app");
         bar.addView(status, new LinearLayout.LayoutParams(0, 48, 1));
         Button settings = new Button(this);
         settings.setText("Impostazioni");
@@ -69,7 +79,7 @@ public class MainActivity extends Activity {
         root.addView(bar);
         try { web = new WebView(this); }
         catch (RuntimeException error) {
-            status.setText("Android System WebView non disponibile. Aggiornalo sulla TV e riapri l'app.");
+            status.setText("Motore web della TV non disponibile. Aggiorna il software della TV e riapri Gestione Turni TV.");
             setContentView(root);
             return;
         }
@@ -82,7 +92,7 @@ public class MainActivity extends Activity {
         config.setSupportMultipleWindows(false);
         config.setMediaPlaybackRequiresUserGesture(false);
         config.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        config.setUserAgentString(config.getUserAgentString() + " GestioneTurniTV/1.1");
+        config.setUserAgentString(config.getUserAgentString() + " GestioneTurniTV/" + versionName());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !LocalAddress.permittedResource(request.getUrl().toString());
@@ -103,7 +113,7 @@ public class MainActivity extends Activity {
                 handler.removeCallbacks(loadTimeout);
                 handler.removeCallbacks(retry);
                 failures = 0;
-                status.setText("Gestione Turni TV · schermo mantenuto acceso · MENU o Indietro: opzioni");
+                status.setText("Gestione Turni TV " + versionName() + " · schermo mantenuto acceso · MENU o Indietro: opzioni");
             }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));

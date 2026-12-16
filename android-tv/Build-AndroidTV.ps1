@@ -33,6 +33,8 @@ $apk = Join-Path $PSScriptRoot "app/build/outputs/apk/$variant/app-$variant.apk"
 if (-not (Test-Path -LiteralPath $apk)) { throw "APK non trovato dopo la compilazione." }
 $output = Join-Path $PSScriptRoot "output"
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-$destination = Join-Path $output "GestioneTurniTV-1.1.0-$variant.apk"
+$versionName = ([regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot "app/build.gradle.kts") -Raw), 'versionName\s*=\s*"([^"]+)"')).Groups[1].Value
+if (-not $versionName) { throw "versionName non trovato in app/build.gradle.kts." }
+$destination = Join-Path $output "GestioneTurniTV-$versionName-$variant.apk"
 Copy-Item -LiteralPath $apk -Destination $destination -Force
 Write-Output "APK pronto: $destination"

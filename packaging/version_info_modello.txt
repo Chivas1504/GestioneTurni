@@ -1,7 +1,7 @@
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(1, 14, 1, 0),
-        prodvers=(1, 14, 1, 0),
+        filevers={NUMERI},
+        prodvers={NUMERI},
         mask=0x3F,
         flags=0x0,
         OS=0x40004,
@@ -15,14 +15,14 @@ VSVersionInfo(
                 StringTable(
                     "041004B0",
                     [
-                        StringStruct("CompanyName", "Mattia Franco"),
-                        StringStruct("FileDescription", "Sistema di gestione turni per studio medico"),
-                        StringStruct("FileVersion", "1.14.1.0"),
+                        StringStruct("CompanyName", "{AUTORE}"),
+                        StringStruct("FileDescription", "{DESCRIZIONE}"),
+                        StringStruct("FileVersion", "{VERSIONE4}"),
                         StringStruct("InternalName", "GestioneTurni"),
-                        StringStruct("LegalCopyright", "© 2026 Mattia Franco"),
+                        StringStruct("LegalCopyright", "{COPYRIGHT}"),
                         StringStruct("OriginalFilename", "GestioneTurni.exe"),
-                        StringStruct("ProductName", "Gestione Turni"),
-                        StringStruct("ProductVersion", "1.14.1"),
+                        StringStruct("ProductName", "{NOME}"),
+                        StringStruct("ProductVersion", "{VERSIONE}"),
                     ],
                 )
             ]

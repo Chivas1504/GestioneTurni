@@ -1,0 +1,100 @@
+GESTIONE TURNI TV {VERSIONE} - XIAOMI FIRE TV
+Modello dello studio: Xiaomi TV F Pro 32 2026 (L32MB-FPEU)
+
+Questa procedura installa l'app dal PC Windows alla TV attraverso la rete.
+Non occorre aprire l'APK con il gestore multimediale della TV o usare una USB.
+Non servono Java, Android Studio o diritti amministratore sul PC.
+Il pacchetto contiene gia gli strumenti necessari. Non scarica programmi.
+
+1. SUL COMPUTER
+Salvi il file ZIP sul computer, ad esempio sul Desktop.
+Tasto destro sullo ZIP > Estrai tutto > Estrai.
+Apra la cartella estratta. Non avvii il programma dentro lo ZIP e non sposti
+singoli file: APK, script e cartella strumenti devono rimanere insieme.
+Se Windows propone una cartella ZIP dentro un'altra, apra quella che contiene
+Installa_TV.cmd e questo LEGGIMI.txt.
+
+2. SULLA TV: ABILITARE IL COLLEGAMENTO DAL PC
+TV e computer devono essere sulla stessa rete dello studio. La rete ospiti
+puo impedire il collegamento anche se entrambe hanno accesso a Internet.
+
+Con il telecomando apra Impostazioni > La mia Fire TV, oppure
+Impostazioni > Dispositivo e software (la dicitura dipende dal firmware).
+Apra Opzioni sviluppatore e attivi Debug ADB.
+
+Se Opzioni sviluppatore non compare:
+- apra Informazioni;
+- evidenzi il nome del televisore/dispositivo;
+- prema il tasto centrale del telecomando sette volte;
+- torni indietro e cerchi nuovamente Opzioni sviluppatore.
+
+Se la TV mostra una voce App da fonti sconosciute / Installa app sconosciute,
+segua l'eventuale richiesta di autorizzazione all'installazione. Non serve
+installare altre app sulla TV per usare questa procedura dal PC.
+Se i menu sono diversi o il debug non e disponibile, mandi una foto a Mattia.
+
+3. TROVARE L'INDIRIZZO DELLA TV
+Nella TV apra Impostazioni > La mia Fire TV (o Dispositivo e software) >
+Informazioni > Rete e annoti Indirizzo IP, ad esempio 192.168.1.50.
+Serve l'IP DELLA TV, non il link del display mostrato nel programma sul PC.
+L'indirizzo va scritto senza http:// e senza :8080.
+
+4. INSTALLARE DAL COMPUTER
+Nella cartella estratta faccia doppio clic su Installa_TV.cmd.
+Quando richiesto, inserisca l'IP della TV e prema Invio.
+Guardi la TV: se chiede di consentire il debug/collegamento al computer,
+prema Consenti con il telecomando. Non e necessario consentire sempre.
+Se la finestra sul PC lo richiede, torni al computer e prema Invio.
+
+Il programma controlla la versione della TV, installa Gestione Turni TV {VERSIONE}
+e invia il comando per aprirla. Attenda INSTALLAZIONE COMPLETATA.
+La procedura aggiorna l'app esistente e conserva le impostazioni. Non cancella
+app o dati, non forza versioni precedenti e non modifica i timer di standby.
+Se Windows o l'antivirus blocca un file, non disattivi le protezioni:
+mandi a Mattia la foto del messaggio per verificare cosa e successo.
+
+5. PRIMA PROVA
+Apra Gestione Turni su almeno un PC dello studio e avvii una coda di prova.
+Sulla TV dovrebbe aprirsi Gestione Turni TV e cercare automaticamente il PC.
+Non deve riscrivere ogni mattina l'indirizzo del computer.
+TV e PC devono restare sulla stessa rete.
+
+Se l'app e installata ma non si apre da sola, sulla TV vada in
+Impostazioni > Applicazioni > Gestisci applicazioni installate >
+Gestione Turni TV > Avvia applicazione.
+
+Dopo l'installazione disattivi Debug ADB nelle opzioni sviluppatore della TV.
+Questo non impedisce alla nostra app di collegarsi ai PC.
+
+6. VERIFICARE LO STANDBY E IL CAMBIO DI PC
+Lasci PC e TV accesi con le app aperte per almeno due ore, senza telecomando.
+Controlli che la TV rimanga accesa e che una nuova chiamata aggiorni il display.
+In un secondo momento provi ad aprire la TV prima del PC: una volta avviato
+Gestione Turni sul PC, il collegamento deve avvenire senza indirizzi manuali.
+Con due PC gia sincronizzati, si puo poi provare a spegnere quello server:
+attendere il passaggio al PC rimasto acceso e la riconnessione della TV.
+
+7. SE NON FUNZIONA
+Il file Esito_installazione_TV.txt viene creato nella stessa cartella.
+Lo invii a Mattia insieme alla foto di eventuali messaggi sulla TV.
+Contiene l'esito del collegamento, modello/versione del sistema e gli errori
+originali di installazione. Non raccoglie lo storico dei pazienti.
+Non disinstalli l'app per tentativi: prima va letto l'errore preciso.
+
+Il controllo locale dell'APK non sostituisce la prova su questa TV:
+l'installazione effettiva, il collegamento e lo standby vanno verificati nello studio.
+
+USO QUOTIDIANO, DOPO LA PRIMA INSTALLAZIONE
+1. Apra Gestione Turni sul computer e avvii la coda.
+2. Accenda la TV e apra Gestione Turni TV dal telecomando.
+3. Attenda il collegamento automatico. La procedura dal PC non va ripetuta ogni giorno.
+
+RIFERIMENTI UFFICIALI
+Modello e sistema:
+https://www.mi.com/it/support/faq/details/KA-850868/
+Abilitare il collegamento dal PC:
+https://developer.amazon.com/docs/fire-tv/connecting-adb-to-device
+Installare e aprire APK su Fire TV:
+https://developer.amazon.com/docs/fire-tv/installing-and-running-your-app
+Gli strumenti ADB inclusi provengono dall'Android SDK gia installato sul PC di
+Mattia. Le licenze e attribuzioni originali sono in strumenti/NOTICE.txt.

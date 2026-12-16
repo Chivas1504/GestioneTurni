@@ -1,10 +1,14 @@
 #define MyAppName "Gestione Turni"
-#define MyAppVersion "1.14.1"
+; Compilare con scripts\build_windows.ps1, che passa la versione letta da
+; app\version.py e la cartella appena generata da PyInstaller.
+#ifndef MyAppVersion
+  #error Avviare scripts\build_windows.ps1 invece di compilare direttamente.
+#endif
 #define MyAppPublisher "Mattia Franco"
 #define MyAppExeName "GestioneTurni.exe"
 #define MyAppIconName "gestione_turni.ico"
 #ifndef MySourceDir
-  #define MySourceDir "dist\GestioneTurni"
+  #define MySourceDir "..\dist\GestioneTurni"
 #endif
 
 [Setup]
@@ -14,7 +18,7 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 
-VersionInfoVersion=1.14.1.0
+VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Installer di Gestione Turni
 VersionInfoProductName={#MyAppName}
@@ -23,8 +27,8 @@ VersionInfoProductVersion={#MyAppVersion}
 DefaultDirName={autopf}\Gestione Turni
 DefaultGroupName=Gestione Turni
 
-OutputDir=Installer
-OutputBaseFilename=Setup_GestioneTurni_v1.14.1
+OutputDir=..\Installer
+OutputBaseFilename=Setup_GestioneTurni_v{#MyAppVersion}
 
 Compression=lzma2
 SolidCompression=yes
@@ -39,7 +43,7 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64os
 
-SetupIconFile=assets\{#MyAppIconName}
+SetupIconFile=..\assets\{#MyAppIconName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 CloseApplications=yes
@@ -114,16 +118,20 @@ Filename: "{app}\{#MyAppExeName}"; \
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; \
     Parameters: "advfirewall firewall delete rule name=""Gestione Turni - Applicazione"""; \
-    Flags: runhidden waituntilterminated
+    Flags: runhidden waituntilterminated; \
+    RunOnceId: "RimuoviFirewallApp"
 
 Filename: "{sys}\netsh.exe"; \
     Parameters: "advfirewall firewall delete rule name=""Gestione Turni - UDP 50555"""; \
-    Flags: runhidden waituntilterminated
+    Flags: runhidden waituntilterminated; \
+    RunOnceId: "RimuoviFirewallUDP50555"
 
 Filename: "{sys}\netsh.exe"; \
     Parameters: "advfirewall firewall delete rule name=""Gestione Turni - TCP 50556"""; \
-    Flags: runhidden waituntilterminated
+    Flags: runhidden waituntilterminated; \
+    RunOnceId: "RimuoviFirewallTCP50556"
 
 Filename: "{sys}\netsh.exe"; \
     Parameters: "advfirewall firewall delete rule name=""Gestione Turni - Display TV 8080"""; \
-    Flags: runhidden waituntilterminated
+    Flags: runhidden waituntilterminated; \
+    RunOnceId: "RimuoviFirewallTV8080"

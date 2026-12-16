@@ -1,3 +1,39 @@
+## Consegna Fire TV 1.1.1 - 20 novembre 2026
+
+Modello confermato dalla foto: Xiaomi TV F Pro 32 2026, L32MB-FPEU.
+Il sistema e Fire TV: la precedente identificazione come Google TV era errata.
+
+Inviare soltanto `android-tv/output/GestioneTurniTV_FireTV_1.1.1.zip`.
+Il destinatario estrae tutto sul PC Windows e segue `LEGGIMI.txt`.
+`Installa_TV.cmd` avvia l'installazione via ADB sulla TV all'IP indicato:
+non usa la chiavetta e salva `Esito_installazione_TV.txt`.
+ADB e le licenze originali sono inclusi; non servono download o Java sul PC
+ricevente. L'accesso richiede Debug ADB e conferma sul telecomando.
+
+L'APK 1.1.1 mantiene package e firma precedenti, richiede API 23+, non usa
+Google Play Services e non contiene librerie native legate a una CPU.
+Non e stata introdotta una variante con firma diversa o un downgrade del target.
+Il messaggio sul motore web ora indica di aggiornare il software della TV,
+anziche rimandare ad Android System WebView. La versione e visibile nella barra.
+Il collegamento automatico e la protezione dello schermo sono invariati.
+
+Controlli: 12 test Java; firma APK v1/v2/v3 e allineamento verificati;
+validazione IP e 6 scenari simulati dell'installer; ZIP estratto in un percorso
+con spazi e controllato con Windows PowerShell; avvio reale di ADB (solo version);
+blocco di APK alterato e DLL mancante. Nessuna TV reale contattata durante i test.
+L'installer non disinstalla app, non forza downgrade, non modifica standby o
+impostazioni permanenti di PowerShell. Usa un server ADB separato sulla porta
+locale 5041 e lo chiude al termine. Disattivare Debug ADB sulla TV dopo la prova.
+La riuscita dell'installazione reale e del test di due ore resta da verificare.
+
+Per ricreare i file sul PC di sviluppo:
+`python -B android-tv/build_apk.py --java-home "C:/Users/matti/AppData/Local/Programs/Microsoft/jdk-21.0.13.102-hotspot"`
+`python -B android-tv/build_firetv_package.py`
+`python -B android-tv/tests/verify_firetv_package.py`
+(I comandi aggiornati per PC e TV sono nel README.md della radice.)
+
+---
+
 ## Aggiornamento TV 1.1.0: collegamento automatico
 
 L’APK attuale è `android-tv/output/GestioneTurniTV-1.1.0.apk`.
