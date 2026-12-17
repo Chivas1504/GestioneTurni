@@ -1,10 +1,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { execFileSync } = require('node:child_process');
 
-const html = JSON.parse(execFileSync('python', ['-B', '-c',
-  "import ast,json,pathlib; t=ast.parse(pathlib.Path('app/web_display_server.py').read_text(encoding='utf-8')); print(json.dumps(next(n.value.value for n in t.body if isinstance(n,ast.Assign) and any(isinstance(v,ast.Name) and v.id=='DISPLAY_HTML' for v in n.targets))))"
-], { encoding: 'utf8' }));
+const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'assets', 'display.html'), 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 let now = Date.UTC(2026, 10, 19, 14, 30);
 let reachable = true, plays = 0, wakeRequests = 0;
