@@ -1,30 +1,19 @@
 from __future__ import annotations
 
 import json
-import os
-import threading
-import time
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
+from app.file_io import file_lock, read_json_with_retries, write_json_atomic
 from app.paths import HISTORY_DIR, HISTORY_FILE, HISTORY_LOCK_FILE
 from app.values import clean_queue_prefix, safe_number
-
-LOCK_TIMEOUT_SECONDS = 8.0
-LOCK_RETRY_SECONDS = 0.05
-
-FILE_REPLACE_ATTEMPTS = 20
-FILE_REPLACE_RETRY_SECONDS = 0.10
 
 
 def load_history() -> list[dict[str, Any]]:
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
     try:
-        with _history_file_lock():
+        with file_lock(HISTORY_LOCK_FILE, "dello storico"):
             return _load_history_unlocked()
 
     except (OSError, TimeoutError, ValueError, TypeError, json.JSONDecodeError):
@@ -39,7 +28,7 @@ def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int)
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    with _history_file_lock():
+    with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         today = date.today().isoformat()
 
@@ -82,7 +71,7 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    with _history_file_lock():
+    with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         today = date.today().isoformat()
 
@@ -125,7 +114,7 @@ def end_daily_queue(
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    with _history_file_lock():
+    with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         today = date.today().isoformat()
 
@@ -173,7 +162,7 @@ def record_patient_visit(
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    with _history_file_lock():
+    with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         entry_date = started_at.date().isoformat()
 
@@ -221,7 +210,7 @@ def clear_history_for_doctor(doctor_id: str) -> None:
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
-    with _history_file_lock():
+    with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
 
         remaining_history = [entry for entry in history if entry.get("doctor_id") != doctor_id]
@@ -233,20 +222,7 @@ def _load_history_unlocked() -> list[dict[str, Any]]:
     if not HISTORY_FILE.exists():
         return []
 
-    raw_history: Any = None
-
-    for attempt in range(FILE_REPLACE_ATTEMPTS):
-        try:
-            with HISTORY_FILE.open("r", encoding="utf-8") as file:
-                raw_history = json.load(file)
-
-            break
-
-        except PermissionError:
-            if attempt == FILE_REPLACE_ATTEMPTS - 1:
-                raise
-
-            time.sleep(FILE_REPLACE_RETRY_SECONDS)
+    raw_history = read_json_with_retries(HISTORY_FILE)
 
     if not isinstance(raw_history, list):
         raise ValueError("Formato dello storico non valido.")
@@ -277,103 +253,7 @@ def _save_history_unlocked(history: list[dict[str, Any]]) -> None:
         except ValueError:
             continue
 
-    temporary_file = HISTORY_DIR / (f"history_{os.getpid()}_{threading.get_ident()}.tmp")
-
-    try:
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(safe_history, file, ensure_ascii=False, indent=4)
-
-            file.flush()
-            os.fsync(file.fileno())
-
-        _replace_with_retries(temporary_file, HISTORY_FILE)
-
-    finally:
-        if temporary_file.exists():
-            try:
-                temporary_file.unlink()
-            except OSError:
-                pass
-
-
-def _replace_with_retries(source: Path, destination: Path) -> None:
-    last_error: OSError | None = None
-
-    for attempt in range(FILE_REPLACE_ATTEMPTS):
-        try:
-            os.replace(source, destination)
-            return
-
-        except (PermissionError, OSError) as error:
-            last_error = error
-
-            if attempt == FILE_REPLACE_ATTEMPTS - 1:
-                break
-
-            time.sleep(FILE_REPLACE_RETRY_SECONDS)
-
-    if last_error is not None:
-        raise last_error
-
-
-@contextmanager
-def _history_file_lock() -> Iterator[None]:
-    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-
-    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
-
-    lock_descriptor: int | None = None
-
-    while lock_descriptor is None:
-        try:
-            lock_descriptor = os.open(HISTORY_LOCK_FILE, (os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-
-            lock_data = (
-                f"pid={os.getpid()}\nthread={threading.get_ident()}\ncreated={time.time()}\n"
-            ).encode()
-
-            os.write(lock_descriptor, lock_data)
-
-        except FileExistsError:
-            _remove_stale_lock_if_needed()
-
-            if time.monotonic() >= deadline:
-                raise TimeoutError("Impossibile ottenere il lock dello storico.")
-
-            time.sleep(LOCK_RETRY_SECONDS)
-
-    try:
-        yield
-
-    finally:
-        if lock_descriptor is not None:
-            try:
-                os.close(lock_descriptor)
-            except OSError:
-                pass
-
-        try:
-            HISTORY_LOCK_FILE.unlink()
-        except FileNotFoundError:
-            pass
-        except OSError:
-            pass
-
-
-def _remove_stale_lock_if_needed() -> None:
-    try:
-        lock_age = time.time() - HISTORY_LOCK_FILE.stat().st_mtime
-
-    except (FileNotFoundError, OSError):
-        return
-
-    if lock_age <= LOCK_TIMEOUT_SECONDS:
-        return
-
-    try:
-        HISTORY_LOCK_FILE.unlink()
-    except (FileNotFoundError, OSError):
-        pass
+    write_json_atomic(HISTORY_FILE, safe_history)
 
 
 def _update_statistics(entry: dict[str, Any]) -> None:

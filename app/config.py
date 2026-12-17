@@ -1,9 +1,7 @@
 import json
-import os
-import time
-import uuid
 from typing import Any
 
+from app.file_io import write_json_atomic
 from app.paths import CONFIG_DIR
 from app.paths import get_config_file as resolve_config_file
 from app.values import clean_queue_mode, clean_queue_prefix, clean_surname
@@ -143,29 +141,7 @@ def save_config(config: dict[str, Any]) -> None:
         "patient_prefix": clean_queue_prefix(config.get("patient_prefix", "")),
     }
 
-    config_file = get_config_file()
-
-    temporary_file = config_file.with_name(f"{config_file.stem}_{uuid.uuid4().hex}.tmp")
-    try:
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(safe_config, file, ensure_ascii=False, indent=4)
-            file.flush()
-            os.fsync(file.fileno())
-        # Antivirus and synchronisation software can briefly lock the existing
-        # file. A transient lock must not interrupt starting/pausing a timer.
-        for attempt in range(20):
-            try:
-                temporary_file.replace(config_file)
-                break
-            except PermissionError:
-                if attempt == 19:
-                    raise
-                time.sleep(0.1)
-    finally:
-        try:
-            temporary_file.unlink(missing_ok=True)
-        except OSError:
-            pass
+    write_json_atomic(get_config_file(), safe_config)
 
 
 def _safe_warning_minutes(value: object) -> int:

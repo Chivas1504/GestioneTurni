@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 import uuid
 from typing import Any
 
 from app.auth import create_password_record, verify_password
+from app.file_io import write_json_atomic
 from app.paths import DATA_ROOT
 from app.values import clean_queue_mode, clean_queue_prefix
 
@@ -251,8 +251,4 @@ class AccountStore:
     def _save_unlocked(self) -> None:
         ACCOUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-        temp = ACCOUNTS_FILE.with_name(f"accounts_{os.getpid()}.tmp")
-
-        temp.write_text(json.dumps(self._accounts, ensure_ascii=False, indent=4), encoding="utf-8")
-
-        os.replace(temp, ACCOUNTS_FILE)
+        write_json_atomic(ACCOUNTS_FILE, self._accounts)
