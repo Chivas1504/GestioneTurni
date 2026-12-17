@@ -1,32 +1,31 @@
 from __future__ import annotations
 
-from app.styles import DIALOG_STYLE
-
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
-    QInputDialog,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
-    QScrollArea,
     QWidget,
 )
 
 from app.about_dialog import AboutDialog
 from app.password_dialogs import ChangePasswordDialog
 from app.resources import app_icon
-from app.version import APP_VERSION
+from app.styles import DIALOG_STYLE
 from app.updater import UpdateManager
+from app.version import APP_VERSION
 
 
 class SettingsDialog(QDialog):

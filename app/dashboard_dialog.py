@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from app.styles import DIALOG_STYLE
-
 from datetime import datetime
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -17,9 +16,8 @@ from PySide6.QtWidgets import (
 )
 
 from app.history_statistics import get_personal_dashboard
-
-
 from app.resources import app_icon
+from app.styles import DIALOG_STYLE
 
 
 class StatisticCard(QFrame):

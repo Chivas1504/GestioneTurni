@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -14,14 +14,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QMessageBox
-
 
 # =========================================================
 # GESTIONE TURNI - AGGIORNAMENTI
 # =========================================================
-
 from app.version import APP_VERSION
 
 CURRENT_VERSION = APP_VERSION
@@ -66,15 +64,15 @@ def is_newer_version(candidate: str, current: str) -> bool:
 
 def verify_installer(path: Path, expected_size: int, digest: str) -> None:
     if expected_size and path.stat().st_size != expected_size:
-        raise IOError("Dimensione installer diversa da quella della release.")
+        raise OSError("Dimensione installer diversa da quella della release.")
     if not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
-        raise IOError("La release non fornisce un checksum SHA-256 verificabile.")
+        raise OSError("La release non fornisce un checksum SHA-256 verificabile.")
     actual = hashlib.sha256()
     with path.open("rb") as check_file:
         for chunk in iter(lambda: check_file.read(1024 * 1024), b""):
             actual.update(chunk)
     if actual.hexdigest().lower() != digest[7:].lower():
-        raise IOError("Verifica SHA-256 fallita. Installer non avviato.")
+        raise OSError("Verifica SHA-256 fallita. Installer non avviato.")
 
 
 class UpdateChecker(QObject):
@@ -328,7 +326,7 @@ class UpdateChecker(QObject):
                             os.fsync(file.fileno())
 
                     if total > 0 and downloaded < total:
-                        raise IOError(
+                        raise OSError(
                             f"Download incompleto: {downloaded} byte ricevuti su {total} previsti."
                         )
 
@@ -336,7 +334,7 @@ class UpdateChecker(QObject):
                         raise FileNotFoundError("Installer scaricato non trovato.")
 
                     if destination.stat().st_size <= 0:
-                        raise IOError("L'installer scaricato è vuoto.")
+                        raise OSError("L'installer scaricato è vuoto.")
 
                     verify_installer(
                         destination,
@@ -378,24 +376,20 @@ class UpdateChecker(QObject):
 
             if isinstance(last_error, urllib.error.HTTPError):
                 self.download_failed.emit(
-                    (
-                        "GitHub non ha risposto "
-                        "correttamente dopo "
-                        f"{max_attempts} tentativi.\n\n"
-                        f"HTTP Error "
-                        f"{last_error.code}: "
-                        f"{last_error.reason}"
-                    )
+                    "GitHub non ha risposto "
+                    "correttamente dopo "
+                    f"{max_attempts} tentativi.\n\n"
+                    f"HTTP Error "
+                    f"{last_error.code}: "
+                    f"{last_error.reason}"
                 )
 
             else:
                 self.download_failed.emit(
-                    (
-                        "Impossibile scaricare "
-                        "l'aggiornamento dopo "
-                        f"{max_attempts} tentativi.\n\n"
-                        f"{last_error}"
-                    )
+                    "Impossibile scaricare "
+                    "l'aggiornamento dopo "
+                    f"{max_attempts} tentativi.\n\n"
+                    f"{last_error}"
                 )
 
         threading.Thread(target=worker, daemon=True).start()

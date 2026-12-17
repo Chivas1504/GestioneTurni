@@ -16,10 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.shared_state import SharedState
-
-
 from app.resources import app_icon
+from app.shared_state import SharedState
 
 
 class DoctorDisplayCard(QFrame):

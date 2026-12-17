@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import io
+import json
 import os
-from pathlib import Path
 import socket
-import struct
+import sys
 import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
 import urllib.request
 from contextlib import contextmanager
-from queue import Queue, Empty
-
-import sys
+from pathlib import Path
+from queue import Empty, Queue
+from unittest.mock import patch
 
 socket.setdefaulttimeout(3)
 
@@ -32,16 +30,16 @@ os.environ["GESTIONE_TURNI_DATA_DIR"] = _TEST_HOME.name
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtWidgets import QApplication
+
 from app import storage
 from app.accounts import AccountStore
-from app.network.manager import NetworkManager, HEARTBEAT_MESSAGE, HEARTBEAT_RESPONSE
-from app.network.transport import client_exchange, send_json, receive_json
-
-from app.protocol import validate_message, create_doctor_update
+from app.network.manager import HEARTBEAT_MESSAGE, HEARTBEAT_RESPONSE, NetworkManager
+from app.network.transport import client_exchange, receive_json, send_json
+from app.protocol import create_doctor_update, validate_message
 from app.shared_state import SharedState
 from app.sync_manager import SyncManager
-from app.web_display_server import WebDisplayServer
 from app.version import APP_VERSION
+from app.web_display_server import WebDisplayServer
 
 APP = QApplication.instance() or QApplication([])
 
@@ -162,8 +160,9 @@ class TransportTests(unittest.TestCase):
 
 class PersistenceTests(unittest.TestCase):
     def test_installer_checksum_rejects_modified_or_unverified_files(self):
-        from app.updater import verify_installer
         import hashlib
+
+        from app.updater import verify_installer
 
         with tempfile.TemporaryDirectory() as home:
             path = Path(home) / "installer.exe"
@@ -209,9 +208,9 @@ class PersistenceTests(unittest.TestCase):
         with (
             patch.object(storage.os, "replace", side_effect=PermissionError("locked")),
             patch.object(storage, "FILE_OPERATION_ATTEMPTS", 1),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                storage.save_turns({self.profile: 43})
+            storage.save_turns({self.profile: 43})
         self.assertEqual(storage.load_turns(), {self.profile: 42})
 
 
@@ -258,7 +257,7 @@ class NetworkTests(unittest.TestCase):
             def recvfrom(self, size):
                 if self.responses:
                     return self.responses.pop(0)
-                raise socket.timeout()
+                raise TimeoutError()
 
         with patch("app.network.manager.socket.socket", return_value=DiscoverySocket()):
             self.assertEqual(NetworkManager.discover_server_once(), "192.168.1.10")
@@ -266,8 +265,9 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(old_key.read_text(), "unused old pairing data")
 
     def test_account_entry_has_only_login_and_create_buttons(self):
-        from app.account_dialog import AccountEntryDialog
         from PySide6.QtWidgets import QPushButton
+
+        from app.account_dialog import AccountEntryDialog
 
         dialog = AccountEntryDialog([], lambda *args: None, lambda *args: {})
         self.addCleanup(dialog.close)
@@ -297,7 +297,7 @@ class NetworkTests(unittest.TestCase):
                 try:
                     return self.queue.get(timeout=0.05), ("127.0.0.1", 123)
                 except Empty:
-                    raise socket.timeout()
+                    raise TimeoutError()
 
             def close(self):
                 pass
@@ -482,8 +482,8 @@ class WebTests(unittest.TestCase):
 
 class ControllerTests(unittest.TestCase):
     def make_controller(self, mode="number"):
-        from main import prepare_account_config
         from app.controller import AppController
+        from main import prepare_account_config
 
         store = AccountStore()
         account = store.create("Timer test", "test-password")
@@ -596,8 +596,8 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(controller.get_current_patient_timer()["active"])
 
     def test_number_queue_and_patient_timer(self):
-        from main import prepare_account_config
         from app.controller import AppController
+        from main import prepare_account_config
 
         store = AccountStore()
         account = store.create("Smoke test", "test-password")

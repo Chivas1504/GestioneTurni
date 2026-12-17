@@ -1,37 +1,37 @@
 from __future__ import annotations
 
-from typing import Any
 import threading
 import time
+from typing import Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
+    QComboBox,
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMainWindow,
-    QScrollArea,
-    QStackedWidget,
-    QComboBox,
-    QButtonGroup,
-    QDialog,
     QLayout,
-    QSizePolicy,
+    QMainWindow,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from app.about_dialog import AboutDialog
-from app.patient_time_warning_dialog import PatientTimeWarningDialog
 from app.controller import AppController
+from app.patient_time_warning_dialog import PatientTimeWarningDialog
 from app.resources import app_icon
-from app.version import APP_NAME, APP_VERSION
-from app.web_display_server import WEB_DISPLAY_PORT
 from app.studio_card import StudioCard
 from app.styles import APP_STYLE
+from app.version import APP_NAME, APP_VERSION
+from app.web_display_server import WEB_DISPLAY_PORT
 
 
 class _PageContainer(QWidget):
@@ -802,20 +802,6 @@ class MainWindow(QMainWindow):
         if hasattr(self, "tv_address_label"):
             self.tv_address_label.setText(self._tv_url or "Indirizzo disponibile all'avvio")
             self.copy_tv_button.setEnabled(bool(self._tv_url))
-
-    @staticmethod
-    def _simplify_sync_status(status: str) -> str:
-        clean_status = str(status).strip()
-        lowered = clean_status.lower()
-
-        if (
-            "completata" in lowered
-            or "collegato" in lowered
-            or "gestito da questo computer" in lowered
-        ):
-            return "Sincronizzato"
-
-        return "Sincronizzazione in corso"
 
     @staticmethod
     def _safe_number(value: Any) -> int:

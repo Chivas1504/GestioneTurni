@@ -1,7 +1,6 @@
 import json
 import logging
 import sys
-from PySide6.QtCore import QTimer
 
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -14,9 +13,9 @@ from app.network import NetworkManager
 from app.paths import CONFIG_DIR, ensure_data_directories, migrate_legacy_data
 from app.resources import app_icon
 from app.storage import set_active_storage_profile
+from app.updater import UpdateManager
 from app.version import APP_NAME, APP_VERSION
 from app.window import MainWindow
-from app.updater import UpdateManager
 
 
 def migrate_legacy_accounts(store: AccountStore) -> None:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_reliability as support  # noqa: E402  (prepara anche i percorsi)
+
 from app.controller import AppController
 from app.window import MainWindow
 from main import prepare_account_config

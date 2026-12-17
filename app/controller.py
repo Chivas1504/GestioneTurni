@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import logging
 import time
-
 from typing import Any
 
-from PySide6.QtCore import QObject, Signal, QTimer, Qt
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from app.config import load_config, save_config
 from app.accounts import AccountStore
+from app.config import load_config, save_config
 from app.history_storage import (
     end_daily_queue,
     record_patient_visit,
@@ -22,7 +21,6 @@ from app.shared_state import SharedState
 from app.storage import load_turns, save_turns
 from app.sync_manager import SyncManager
 from app.web_display_server import WebDisplayServer
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -441,9 +439,6 @@ class AppController(QObject):
 
     def get_local_state(self) -> dict[str, Any]:
         return self.shared_state.get_local_doctor()
-
-    def get_complete_state(self) -> dict[str, dict[str, Any]]:
-        return self.shared_state.get_all()
 
     def set_number(self, number: int, action: str = "set") -> None:
         safe_number = self._safe_number(number)

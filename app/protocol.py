@@ -138,26 +138,6 @@ def normalise_doctor_state(
     }
 
 
-def create_empty_doctor_state(doctor_id: str) -> dict[str, Any]:
-    validate_doctor_id(doctor_id)
-    return {
-        "doctor_id": doctor_id,
-        "doctor_name": "",
-        "queue_prefix": "",
-        "queue_mode": "number",
-        "current_surname": "",
-        "number": 0,
-        "queue_active": False,
-        "patient_started_at": None,
-        "patient_number": None,
-        "patient_prefix": "",
-        "patient_paused_at": None,
-        "recalled_at": None,
-        "online": False,
-        "updated_at": 0.0,
-    }
-
-
 def _normalise_optional_timestamp(value: object) -> float | None:
     if value is None:
         return None

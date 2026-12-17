@@ -4,8 +4,8 @@ import time
 import uuid
 from typing import Any
 
-
-from app.paths import CONFIG_DIR, get_config_file as resolve_config_file
+from app.paths import CONFIG_DIR
+from app.paths import get_config_file as resolve_config_file
 
 _active_profile: str | None = None
 
@@ -39,10 +39,6 @@ def set_active_profile(profile: str | None) -> None:
         raise ValueError(f"Profilo non valido: {profile}")
 
     _active_profile = profile
-
-
-def get_active_profile() -> str | None:
-    return _active_profile
 
 
 def get_config_file():

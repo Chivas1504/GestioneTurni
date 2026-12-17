@@ -3,10 +3,8 @@ from __future__ import annotations
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
 
 from app.paths import DATA_ROOT
-
 
 LOG_DIRECTORY = DATA_ROOT / "logs"
 LOG_FILE = LOG_DIRECTORY / "app.log"

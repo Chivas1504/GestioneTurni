@@ -5,7 +5,6 @@ import shutil
 import sys
 from pathlib import Path
 
-
 APP_NAME = "GestioneTurni"
 
 
@@ -62,11 +61,6 @@ def migrate_legacy_data() -> list[tuple[Path, Path]]:
         shutil.copy2(source, destination)
         migrated.append((source, destination))
     return migrated
-
-
-def initialise_data_storage() -> list[tuple[Path, Path]]:
-    ensure_data_directories()
-    return migrate_legacy_data()
 
 
 def get_config_file(profile: str | None) -> Path:
