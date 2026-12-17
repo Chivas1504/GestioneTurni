@@ -511,6 +511,198 @@ class WebTests(unittest.TestCase):
             self.assertIsInstance(payload["utc_offset_minutes"], int)
 
 
+class FixTests(unittest.TestCase):
+    """Errori trovati nella revisione della 1.15.0, uno per test."""
+
+    def test_client_republishes_queue_when_server_restarted(self):
+        from app.protocol import create_complete_state
+        from app.shared_state import SharedState
+        from app.sync_manager import SyncManager
+
+        client = SharedState("medicoB", "B", local_number=7, local_queue_active=True)
+        sync = SyncManager(client)
+        sent = []
+        sync.outbound_message.connect(sent.append)
+        sync.set_network_role("client")
+        other = {"doctor_id": "medicoA", "doctor_name": "A"}
+        sync.handle_network_message(
+            create_complete_state({"medicoA": other, "medicoB": client.get_local_doctor()})
+        )
+        sent.clear()
+        sync.handle_network_message(create_complete_state({"medicoA": other}))
+        updates = [m for m in sent if m.get("type") == "doctor_update"]
+        self.assertEqual(len(updates), 1, "la coda va rimandata al Server riavviato")
+        self.assertEqual(updates[0]["payload"]["doctor"]["number"], 7)
+
+    def test_server_accepts_updates_from_pc_with_clock_behind(self):
+        from app.shared_state import SharedState
+
+        server = SharedState("medicoA", "A")
+        server.apply_remote_doctor(
+            {"doctor_id": "medicoB", "doctor_name": "B", "number": 5, "updated_at": 1000.0}
+        )
+        server.apply_remote_doctor(
+            {"doctor_id": "medicoB", "doctor_name": "B", "number": 6, "updated_at": 970.0}
+        )
+        self.assertEqual(server.get_doctor("medicoB")["number"], 6)
+
+    def test_client_accepts_server_state_after_server_change(self):
+        from app.shared_state import SharedState
+
+        client = SharedState("medicoA", "A")
+        client.apply_complete_state(
+            {"medicoB": {"doctor_id": "medicoB", "number": 5, "updated_at": 2000.0}}
+        )
+        # nuovo Server con l'orologio indietro
+        client.apply_complete_state(
+            {"medicoB": {"doctor_id": "medicoB", "number": 6, "updated_at": 1000.0}}
+        )
+        self.assertEqual(client.get_doctor("medicoB")["number"], 6)
+
+    def test_patient_count_survives_reset_and_old_entries_unchanged(self):
+        from app import history_storage as h
+
+        doctor = "conteggio-" + str(time.time_ns())
+        h.start_daily_queue(doctor_id=doctor, doctor_name="M", starting_number=12)
+        for number in (13, 14, 0, 1, 2, 3):  # 2 pazienti, Azzera, altri 3
+            entry = h.update_daily_queue(doctor_id=doctor, doctor_name="M", current_number=number)
+        self.assertEqual(entry["patients_served"], 5)
+        entry = h.update_daily_queue(doctor_id=doctor, doctor_name="M", current_number=2)  # -1
+        self.assertEqual(entry["patients_served"], 4)
+        old = h._normalise_entry(
+            {
+                "doctor_id": "x",
+                "doctor_name": "M",
+                "date": "2026-01-02",
+                "starting_number": 3,
+                "last_number": 10,
+                "started_at": "08:00:00",
+                "ended_at": "12:00:00",
+            }
+        )
+        self.assertEqual(old["patients_served"], 7, "le sessioni salvate prima restano uguali")
+
+    def test_session_left_open_overnight_is_closed_next_day(self):
+        from app import history_storage as h
+
+        doctor = "notte-" + str(time.time_ns())
+        history = [
+            h._normalise_entry(
+                {
+                    "doctor_id": doctor,
+                    "doctor_name": "M",
+                    "date": "2026-03-01",
+                    "started_at": "08:00:00",
+                    "starting_number": 0,
+                    "last_number": 2,
+                    "patient_visits": [
+                        {
+                            "number": 1,
+                            "started_at": "2026-03-01T08:00:00",
+                            "ended_at": "2026-03-01T11:30:00",
+                            "duration_seconds": 1,
+                        }
+                    ],
+                }
+            )
+        ]
+        h._close_previous_days(history, doctor, "2026-03-02")
+        self.assertEqual(history[0]["ended_at"], "11:30:00")
+        self.assertEqual(history[0]["duration_minutes"], 210)
+
+    def test_discovery_ignores_own_reply_and_uses_sender_address(self):
+        from app.network.manager import DISCOVERY_RESPONSE, NetworkManager
+
+        manager = NetworkManager("medicoA")
+        replies = []
+
+        class FakeSocket:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def setsockopt(self, *args):
+                pass
+
+            def settimeout(self, *args):
+                pass
+
+            def sendto(self, data, destination):
+                nonce = json.loads(data)["nonce"]
+                replies.extend(
+                    [
+                        (
+                            json.dumps(
+                                {
+                                    "type": DISCOVERY_RESPONSE,
+                                    "nonce": nonce,
+                                    "instance_id": manager._instance_id,
+                                    "server_ip": "10.8.0.1",
+                                }
+                            ).encode(),
+                            ("192.168.1.5", 50555),
+                        ),
+                        (
+                            json.dumps(
+                                {
+                                    "type": DISCOVERY_RESPONSE,
+                                    "nonce": nonce,
+                                    "instance_id": "altro",
+                                    "server_ip": "10.8.0.9",
+                                }
+                            ).encode(),
+                            ("192.168.1.20", 50555),
+                        ),
+                    ]
+                )
+
+            def recvfrom(self, size):
+                if replies:
+                    return replies.pop(0)
+                raise TimeoutError
+
+        with patch("app.network.manager.socket.socket", return_value=FakeSocket()):
+            found = manager._discover_server(include_loopback=False)
+        self.assertEqual(
+            found, "192.168.1.20", "propria risposta ignorata, indirizzo reale del mittente"
+        )
+
+    def test_acknowledged_warning_does_not_return_after_pause(self):
+        from app.window import MainWindow
+
+        controller = ControllerTests.make_controller(self)
+        controller.config.update(
+            {"patient_time_warning_enabled": True, "patient_time_warning_minutes": 1}
+        )
+        window = MainWindow(controller)
+        self.addCleanup(window.close)
+        base = 1795000000.0
+        with patch("app.controller.time.time", return_value=base):
+            controller.set_queue_active(True)
+            controller.set_number(1, action="increment")
+        with patch("app.window.time.time", return_value=base + 70):
+            window.update_patient_timer()
+        dialog = window._patient_warning_dialog
+        self.assertIsNotNone(dialog, "avviso dopo 1 minuto")
+        dialog.ok_button.click()  # il medico conferma l'avviso
+        APP.processEvents()
+        with patch("app.controller.time.time", return_value=base + 80):
+            controller.toggle_patient_timer_pause()
+        with patch("app.controller.time.time", return_value=base + 200):
+            controller.toggle_patient_timer_pause()  # ripresa: l'inizio si sposta di 120 s
+        with patch("app.window.time.time", return_value=base + 210):
+            window.update_patient_timer()
+        self.assertIsNone(window._patient_warning_dialog, "avviso già chiuso: non deve ripartire")
+        controller.set_number(2, action="increment")
+        with patch("app.window.time.time", return_value=time.time() + 70):
+            window.update_patient_timer()
+        self.assertIsNotNone(
+            window._patient_warning_dialog, "nuovo paziente: avviso di nuovo attivo"
+        )
+
+
 class ControllerTests(unittest.TestCase):
     def make_controller(self, mode="number"):
         from app.controller import AppController

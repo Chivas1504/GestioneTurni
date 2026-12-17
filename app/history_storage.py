@@ -31,12 +31,13 @@ def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int)
     with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         today = date.today().isoformat()
+        _close_previous_days(history, doctor_id, today)
 
         existing_entry = _find_open_entry(history=history, doctor_id=doctor_id, entry_date=today)
 
         if existing_entry is not None:
             existing_entry["doctor_name"] = clean_name
-            existing_entry["last_number"] = clean_number
+            _set_last_number(existing_entry, clean_number)
 
             _update_statistics(existing_entry)
             _save_history_unlocked(history)
@@ -74,6 +75,7 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
     with file_lock(HISTORY_LOCK_FILE, "dello storico"):
         history = _load_history_unlocked()
         today = date.today().isoformat()
+        _close_previous_days(history, doctor_id, today)
 
         entry = _find_open_entry(history=history, doctor_id=doctor_id, entry_date=today)
 
@@ -96,7 +98,7 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
 
         else:
             entry["doctor_name"] = clean_name
-            entry["last_number"] = clean_number
+            _set_last_number(entry, clean_number)
 
         _update_statistics(entry)
         _save_history_unlocked(history)
@@ -124,7 +126,7 @@ def end_daily_queue(
             return None
 
         entry["doctor_name"] = clean_name
-        entry["last_number"] = clean_number
+        _set_last_number(entry, clean_number)
         entry["ended_at"] = _current_time()
 
         _update_statistics(entry)
@@ -256,12 +258,31 @@ def _save_history_unlocked(history: list[dict[str, Any]]) -> None:
     write_json_atomic(HISTORY_FILE, safe_history)
 
 
+def _set_last_number(entry: dict[str, Any], number: int) -> None:
+    """Aggiorna l'ultimo numero senza perdere i pazienti già contati.
+
+    Se il numero scende sotto quello di partenza (Azzera, o numero impostato
+    più basso) i pazienti contati finora vengono conservati in
+    carried_patients e il conteggio riparte dal nuovo numero.
+    """
+    starting_number = safe_number(entry.get("starting_number", 0))
+    last_number = safe_number(entry.get("last_number", 0))
+    if number < starting_number:
+        entry["carried_patients"] = safe_number(entry.get("carried_patients", 0)) + max(
+            0, last_number - starting_number
+        )
+        entry["starting_number"] = number
+    entry["last_number"] = number
+
+
 def _update_statistics(entry: dict[str, Any]) -> None:
     starting_number = safe_number(entry.get("starting_number", 0))
 
     last_number = safe_number(entry.get("last_number", 0))
 
-    patients_served = max(0, last_number - starting_number)
+    patients_served = safe_number(entry.get("carried_patients", 0)) + max(
+        0, last_number - starting_number
+    )
 
     entry["patients_served"] = patients_served
 
@@ -316,6 +337,30 @@ def _calculate_duration_minutes(
         return None
 
 
+def _close_previous_days(history: list[dict[str, Any]], doctor_id: str, today: str) -> None:
+    """Chiude le sessioni lasciate aperte nei giorni precedenti (coda attiva oltre mezzanotte).
+
+    Come fine si usa l'ultimo paziente visitato quel giorno, altrimenti 23:59:59.
+    """
+    for entry in history:
+        if (
+            entry.get("doctor_id") != doctor_id
+            or entry.get("ended_at") is not None
+            or str(entry.get("date", "")) >= today
+        ):
+            continue
+        ended_at = "23:59:59"
+        visit_ends = [
+            str(visit.get("ended_at", ""))
+            for visit in entry.get("patient_visits") or []
+            if isinstance(visit, dict) and str(visit.get("ended_at", "")).startswith(entry["date"])
+        ]
+        if visit_ends:
+            ended_at = max(visit_ends)[11:19]
+        entry["ended_at"] = ended_at
+        _update_statistics(entry)
+
+
 def _find_open_entry(
     *, history: list[dict[str, Any]], doctor_id: str, entry_date: str
 ) -> dict[str, Any] | None:
@@ -360,6 +405,7 @@ def _normalise_entry(raw_entry: dict[str, Any]) -> dict[str, Any]:
         "doctor_name": (_clean_doctor_name(raw_entry.get("doctor_name", ""))),
         "starting_number": (safe_number(raw_entry.get("starting_number", 0))),
         "last_number": (safe_number(raw_entry.get("last_number", 0))),
+        "carried_patients": safe_number(raw_entry.get("carried_patients", 0)),
         "patients_served": 0,
         "started_at": started_at,
         "ended_at": ended_at,

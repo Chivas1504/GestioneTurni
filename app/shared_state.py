@@ -168,23 +168,12 @@ class SharedState(QObject):
         validate_doctor_id(doctor_id)
         incoming = normalise_doctor_state(doctor_state, expected_doctor_id=doctor_id)
 
+        # Usato dal Server. Gli aggiornamenti si accettano nell'ordine di arrivo:
+        # confrontare gli orologi di PC diversi scarterebbe le chiamate del PC
+        # con l'orologio indietro (stesso account aperto su due PC).
+        incoming["updated_at"] = time.time()
+
         with self._lock:
-            current = self._state.get(doctor_id)
-
-            # Per account diversi continuiamo a usare updated_at.
-            # Se invece lo stesso account è aperto su più PC, confrontare
-            # time.time() di due computer diversi può scartare una chiamata
-            # valida (es. il nuovo cognome) solo perché gli orologi non sono
-            # perfettamente sincronizzati. Un DOCTOR_UPDATE è un'azione
-            # esplicita del peer e per lo stesso doctor_id va accettato
-            # nell'ordine in cui il Server lo riceve.
-            if (
-                doctor_id != self.local_doctor_id
-                and current is not None
-                and float(incoming.get("updated_at", 0.0)) < float(current.get("updated_at", 0.0))
-            ):
-                return
-
             self._state[doctor_id] = incoming
             all_copy = deepcopy(self._state)
 
@@ -205,17 +194,9 @@ class SharedState(QObject):
                 incoming = normalise_doctor_state(raw, expected_doctor_id=doctor_id)
                 current = self._state.get(doctor_id)
 
-                # Lo stato completo arriva dal Server ed è autorevole per
-                # l'account locale. Non usiamo il clock locale per decidere
-                # se accettarlo: due PC possono avere orologi differenti.
-                if (
-                    doctor_id != self.local_doctor_id
-                    and current is not None
-                    and float(incoming.get("updated_at", 0.0))
-                    < float(current.get("updated_at", 0.0))
-                ):
-                    continue
-
+                # Lo stato completo arriva dal Server ed è autorevole per tutti
+                # gli account: non si confrontano gli orologi di PC diversi
+                # (dopo un cambio di Server l'orologio può essere diverso).
                 if incoming != current:
                     self._state[doctor_id] = incoming
                     changed = True
