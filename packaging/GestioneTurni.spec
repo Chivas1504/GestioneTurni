@@ -34,6 +34,7 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(ICON_FILE), "assets"),
+        (str(PROJECT_ROOT / "assets" / "display.html"), "assets"),
     ],
     hiddenimports=[],
     hookspath=[],
