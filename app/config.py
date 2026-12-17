@@ -6,6 +6,7 @@ from typing import Any
 
 from app.paths import CONFIG_DIR
 from app.paths import get_config_file as resolve_config_file
+from app.values import clean_queue_mode, clean_queue_prefix, clean_surname
 
 _active_profile: str | None = None
 
@@ -74,9 +75,9 @@ def load_config() -> dict[str, Any]:
             "configured": bool(data.get("configured", False)),
             "doctor_id": doctor_id,
             "doctor_name": str(data.get("doctor_name", "")).strip(),
-            "queue_prefix": _clean_queue_prefix(data.get("queue_prefix", "")),
-            "queue_mode": _clean_queue_mode(data.get("queue_mode", "number")),
-            "current_surname": _clean_surname(data.get("current_surname", "")),
+            "queue_prefix": clean_queue_prefix(data.get("queue_prefix", "")),
+            "queue_mode": clean_queue_mode(data.get("queue_mode", "number")),
+            "current_surname": clean_surname(data.get("current_surname", "")),
             "queue_active": bool(data.get("queue_active", False)),
             "display_fullscreen": bool(data.get("display_fullscreen", False)),
             "display_show_clock": bool(data.get("display_show_clock", True)),
@@ -93,7 +94,7 @@ def load_config() -> dict[str, Any]:
             "patient_started_at": data.get("patient_started_at"),
             "patient_paused_at": data.get("patient_paused_at"),
             "patient_number": data.get("patient_number"),
-            "patient_prefix": _clean_queue_prefix(data.get("patient_prefix", "")),
+            "patient_prefix": clean_queue_prefix(data.get("patient_prefix", "")),
         }
 
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
@@ -120,9 +121,9 @@ def save_config(config: dict[str, Any]) -> None:
         "configured": bool(config.get("configured", False)),
         "doctor_id": doctor_id,
         "doctor_name": str(config.get("doctor_name", "")).strip(),
-        "queue_prefix": _clean_queue_prefix(config.get("queue_prefix", "")),
-        "queue_mode": _clean_queue_mode(config.get("queue_mode", "number")),
-        "current_surname": _clean_surname(config.get("current_surname", "")),
+        "queue_prefix": clean_queue_prefix(config.get("queue_prefix", "")),
+        "queue_mode": clean_queue_mode(config.get("queue_mode", "number")),
+        "current_surname": clean_surname(config.get("current_surname", "")),
         "queue_active": bool(config.get("queue_active", False)),
         "display_fullscreen": bool(config.get("display_fullscreen", False)),
         "display_show_clock": bool(config.get("display_show_clock", True)),
@@ -139,7 +140,7 @@ def save_config(config: dict[str, Any]) -> None:
         "patient_started_at": config.get("patient_started_at"),
         "patient_paused_at": config.get("patient_paused_at"),
         "patient_number": config.get("patient_number"),
-        "patient_prefix": _clean_queue_prefix(config.get("patient_prefix", "")),
+        "patient_prefix": clean_queue_prefix(config.get("patient_prefix", "")),
     }
 
     config_file = get_config_file()
@@ -165,23 +166,6 @@ def save_config(config: dict[str, Any]) -> None:
             temporary_file.unlink(missing_ok=True)
         except OSError:
             pass
-
-
-def _clean_queue_prefix(value: object) -> str:
-    text = str(value or "").strip().upper()
-    if not text:
-        return ""
-    first = text[0]
-    return first if "A" <= first <= "Z" else ""
-
-
-def _clean_queue_mode(value: object) -> str:
-    text = str(value or "number").strip().lower()
-    return "surname" if text == "surname" else "number"
-
-
-def _clean_surname(value: object) -> str:
-    return " ".join(str(value or "").strip().split())[:60]
 
 
 def _safe_warning_minutes(value: object) -> int:

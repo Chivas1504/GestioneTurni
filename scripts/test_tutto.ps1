@@ -6,6 +6,13 @@ $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) { $python = 'python' }
 
+Write-Host '== Controllo del codice (ruff)' -ForegroundColor Cyan
+& $python -m ruff --version *> $null
+if ($LASTEXITCODE -eq 0) {
+    & $python -m ruff check (Join-Path $root 'main.py') (Join-Path $root 'app') (Join-Path $root 'tests')
+    if ($LASTEXITCODE -ne 0) { throw 'Il controllo del codice ha trovato errori.' }
+} else { Write-Warning 'ruff non installato (.venv\Scripts\pip install ruff): controllo saltato.' }
+
 Write-Host '== Test programma PC (Python)' -ForegroundColor Cyan
 & $python -B -m unittest discover -s (Join-Path $root 'tests') -p 'test_*.py'
 if ($LASTEXITCODE -ne 0) { throw 'Test Python non superati.' }

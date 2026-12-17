@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from app.history_storage import clear_history_for_doctor, get_history_for_doctor
 from app.resources import app_icon
 from app.styles import DIALOG_STYLE
+from app.values import safe_number
 
 
 class SortableTableItem(QTableWidgetItem):
@@ -226,9 +227,9 @@ class HistoryDialog(QDialog):
             started_at = self._short_time(entry.get("started_at"))
             ended_at = self._short_time(entry.get("ended_at"))
 
-            starting_number = self._safe_int(entry.get("starting_number", 0))
-            last_number = self._safe_int(entry.get("last_number", 0))
-            patients_served = self._safe_int(entry.get("patients_served", 0))
+            starting_number = safe_number(entry.get("starting_number", 0))
+            last_number = safe_number(entry.get("last_number", 0))
+            patients_served = safe_number(entry.get("patients_served", 0))
 
             duration_minutes = entry.get("duration_minutes")
             patients_per_hour = entry.get("patients_per_hour")
@@ -315,7 +316,7 @@ class HistoryDialog(QDialog):
 
             if not ticket:
                 prefix = str(visit.get("queue_prefix", "")).strip().upper()
-                number = self._safe_int(visit.get("number", 0))
+                number = safe_number(visit.get("number", 0))
                 ticket = f"{prefix}{number}"
 
             duration = self._format_patient_duration(visit.get("duration_seconds", 0))
@@ -348,7 +349,7 @@ class HistoryDialog(QDialog):
         total_sessions = len(self.filtered_history)
 
         total_patients = sum(
-            self._safe_int(entry.get("patients_served", 0)) for entry in self.filtered_history
+            safe_number(entry.get("patients_served", 0)) for entry in self.filtered_history
         )
 
         self.summary_label.setText(f"{total_sessions} sessioni · {total_patients} pazienti")
@@ -405,9 +406,9 @@ class HistoryDialog(QDialog):
                             self.doctor_name,
                             self._short_time(entry.get("started_at")),
                             self._short_time(entry.get("ended_at")),
-                            self._safe_int(entry.get("starting_number", 0)),
-                            self._safe_int(entry.get("last_number", 0)),
-                            self._safe_int(entry.get("patients_served", 0)),
+                            safe_number(entry.get("starting_number", 0)),
+                            safe_number(entry.get("last_number", 0)),
+                            safe_number(entry.get("patients_served", 0)),
                             entry.get("duration_minutes") or "",
                             entry.get("patients_per_hour") or "",
                             self._format_patient_visits(entry.get("patient_visits", [])),
@@ -492,7 +493,7 @@ class HistoryDialog(QDialog):
         if value is None:
             return "In corso"
 
-        minutes = HistoryDialog._safe_int(value)
+        minutes = safe_number(value)
 
         hours, remaining_minutes = divmod(minutes, 60)
 
@@ -510,13 +511,6 @@ class HistoryDialog(QDialog):
             return f"{float(value):.2f}"
         except (TypeError, ValueError):
             return "—"
-
-    @staticmethod
-    def _safe_int(value: object) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0
 
     @staticmethod
     def _numeric_or_negative(value: object) -> float:

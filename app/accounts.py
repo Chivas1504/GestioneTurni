@@ -9,6 +9,7 @@ from typing import Any
 
 from app.auth import create_password_record, verify_password
 from app.paths import DATA_ROOT
+from app.values import clean_queue_mode, clean_queue_prefix
 
 ACCOUNTS_FILE = DATA_ROOT / "accounts.json"
 ACCOUNTS_LOCK = threading.RLock()
@@ -119,10 +120,10 @@ class AccountStore:
                     updated["doctor_name"] = name
 
             if "queue_prefix" in values:
-                updated["queue_prefix"] = self._clean_prefix(values.get("queue_prefix", ""))
+                updated["queue_prefix"] = clean_queue_prefix(values.get("queue_prefix", ""))
 
             if "queue_mode" in values:
-                updated["queue_mode"] = self._clean_queue_mode(values.get("queue_mode", "number"))
+                updated["queue_mode"] = clean_queue_mode(values.get("queue_mode", "number"))
 
             for key in ("patient_time_warning_enabled", "patient_time_warning_sound_enabled"):
                 if key in values:
@@ -186,9 +187,7 @@ class AccountStore:
 
                 incoming = dict(raw)
                 if not is_deleted:
-                    incoming["queue_mode"] = self._clean_queue_mode(
-                        incoming.get("queue_mode", "number")
-                    )
+                    incoming["queue_mode"] = clean_queue_mode(incoming.get("queue_mode", "number"))
 
                 if incoming == current:
                     continue
@@ -235,17 +234,6 @@ class AccountStore:
             "doctor_id": str(account.get("doctor_id", "")),
             "doctor_name": str(account.get("doctor_name", "")).strip(),
         }
-
-    @staticmethod
-    def _clean_prefix(value: object) -> str:
-        text = str(value or "").strip().upper()
-        if not text:
-            return ""
-        return text[0] if "A" <= text[0] <= "Z" else ""
-
-    @staticmethod
-    def _clean_queue_mode(value: object) -> str:
-        return "surname" if str(value or "").strip().lower() == "surname" else "number"
 
     def _load(self) -> None:
         ACCOUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)

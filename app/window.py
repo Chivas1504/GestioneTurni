@@ -30,6 +30,7 @@ from app.patient_time_warning_dialog import PatientTimeWarningDialog
 from app.resources import app_icon
 from app.studio_card import StudioCard
 from app.styles import APP_STYLE
+from app.values import safe_number
 from app.version import APP_NAME, APP_VERSION
 from app.web_display_server import WEB_DISPLAY_PORT
 
@@ -61,7 +62,7 @@ class MainWindow(QMainWindow):
 
         self.queue_active = bool(local_state.get("queue_active", False))
 
-        current_number = self._safe_number(local_state.get("number", 0))
+        current_number = safe_number(local_state.get("number", 0))
         self.queue_mode = (
             "surname"
             if str(local_state.get("queue_mode", "number")).strip().lower() == "surname"
@@ -682,7 +683,7 @@ class MainWindow(QMainWindow):
 
         doctor_name = str(local_state.get("doctor_name", self.doctor_name)).strip()
 
-        number = self._safe_number(local_state.get("number", self.doctor_card.number))
+        number = safe_number(local_state.get("number", self.doctor_card.number))
 
         queue_prefix = (
             str(local_state.get("queue_prefix", self.controller.queue_prefix)).strip().upper()
@@ -802,13 +803,6 @@ class MainWindow(QMainWindow):
         if hasattr(self, "tv_address_label"):
             self.tv_address_label.setText(self._tv_url or "Indirizzo disponibile all'avvio")
             self.copy_tv_button.setEnabled(bool(self._tv_url))
-
-    @staticmethod
-    def _safe_number(value: Any) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0
 
     @staticmethod
     def _refresh_widget_style(widget: QWidget) -> None:

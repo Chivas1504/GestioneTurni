@@ -20,6 +20,14 @@ from app.settings_dialog import SettingsDialog
 from app.shared_state import SharedState
 from app.storage import load_turns, save_turns
 from app.sync_manager import SyncManager
+from app.values import (
+    clean_queue_mode,
+    clean_queue_prefix,
+    clean_surname,
+    optional_number,
+    optional_timestamp,
+    safe_number,
+)
 from app.web_display_server import WebDisplayServer
 
 LOGGER = logging.getLogger(__name__)
@@ -46,24 +54,24 @@ class AppController(QObject):
 
         self.doctor_name = str(self.config.get("doctor_name", "")).strip()
 
-        self.queue_prefix = self._clean_queue_prefix(self.config.get("queue_prefix", ""))
+        self.queue_prefix = clean_queue_prefix(self.config.get("queue_prefix", ""))
 
-        self.queue_mode = self._clean_queue_mode(self.config.get("queue_mode", "number"))
-        self.current_surname = self._clean_surname(self.config.get("current_surname", ""))
+        self.queue_mode = clean_queue_mode(self.config.get("queue_mode", "number"))
+        self.current_surname = clean_surname(self.config.get("current_surname", ""))
 
         self.queue_active = bool(self.config.get("queue_active", False))
 
-        self._patient_started_at = self._safe_timestamp(self.config.get("patient_started_at"))
-        self._patient_number = self._safe_optional_number(self.config.get("patient_number"))
-        self._patient_prefix = self._clean_queue_prefix(self.config.get("patient_prefix", ""))
-        self._patient_paused_at = self._safe_timestamp(self.config.get("patient_paused_at"))
+        self._patient_started_at = optional_timestamp(self.config.get("patient_started_at"))
+        self._patient_number = optional_number(self.config.get("patient_number"))
+        self._patient_prefix = clean_queue_prefix(self.config.get("patient_prefix", ""))
+        self._patient_paused_at = optional_timestamp(self.config.get("patient_paused_at"))
 
         if not self.queue_active:
             self._clear_patient_timer_state(save=True)
 
         turns = load_turns()
 
-        current_number = self._safe_number(turns.get(self.doctor_id, 0))
+        current_number = safe_number(turns.get(self.doctor_id, 0))
 
         self.shared_state = SharedState(
             local_doctor_id=self.doctor_id,
@@ -151,9 +159,9 @@ class AppController(QObject):
         if account is None:
             return
 
-        account_queue_mode = self._clean_queue_mode(account.get("queue_mode", self.queue_mode))
+        account_queue_mode = clean_queue_mode(account.get("queue_mode", self.queue_mode))
 
-        local_shared_mode = self._clean_queue_mode(
+        local_shared_mode = clean_queue_mode(
             self.shared_state.get_local_doctor().get("queue_mode", self.queue_mode)
         )
 
@@ -292,22 +300,22 @@ class AppController(QObject):
         self.apply_settings(dialog.saved_settings)
 
     def set_queue_prefix(self, prefix: str) -> None:
-        prefix = self._clean_queue_prefix(prefix)
+        prefix = clean_queue_prefix(prefix)
         if prefix != self.queue_prefix:
             self.apply_settings({"queue_prefix": prefix})
 
     def set_queue_mode(self, mode: str) -> None:
-        mode = self._clean_queue_mode(mode)
+        mode = clean_queue_mode(mode)
         if mode != self.queue_mode:
             self.apply_settings({"queue_mode": mode})
 
     def apply_settings(self, settings: dict[str, Any]) -> None:
         new_name = str(settings.get("doctor_name", self.doctor_name)).strip()
 
-        new_prefix = self._clean_queue_prefix(settings.get("queue_prefix", self.queue_prefix))
-        new_queue_mode = self._clean_queue_mode(settings.get("queue_mode", self.queue_mode))
+        new_prefix = clean_queue_prefix(settings.get("queue_prefix", self.queue_prefix))
+        new_queue_mode = clean_queue_mode(settings.get("queue_mode", self.queue_mode))
 
-        local_shared_mode = self._clean_queue_mode(
+        local_shared_mode = clean_queue_mode(
             self.shared_state.get_local_doctor().get("queue_mode", self.queue_mode)
         )
 
@@ -441,17 +449,17 @@ class AppController(QObject):
         return self.shared_state.get_local_doctor()
 
     def set_number(self, number: int, action: str = "set") -> None:
-        safe_number = self._safe_number(number)
+        clean_number = safe_number(number)
         old_number = self.get_local_number()
         clean_action = str(action or "set").strip().lower()
 
-        valid_increment = clean_action == "increment" and safe_number == old_number + 1
+        valid_increment = clean_action == "increment" and clean_number == old_number + 1
 
-        LOGGER.info("Aggiornamento numero %s: %s (%s)", self.doctor_id, safe_number, clean_action)
+        LOGGER.info("Aggiornamento numero %s: %s (%s)", self.doctor_id, clean_number, clean_action)
 
         try:
             turns = load_turns()
-            turns[self.doctor_id] = safe_number
+            turns[self.doctor_id] = clean_number
             save_turns(turns)
         except OSError as exc:
             LOGGER.exception("Numero non salvato")
@@ -461,15 +469,15 @@ class AppController(QObject):
         if (self.queue_active and valid_increment) or clean_action == "reset":
             self._finish_current_patient()
 
-        self.shared_state.update_local(number=safe_number)
+        self.shared_state.update_local(number=clean_number)
 
         if self.queue_active:
             update_daily_queue(
-                doctor_id=self.doctor_id, doctor_name=self.doctor_name, current_number=safe_number
+                doctor_id=self.doctor_id, doctor_name=self.doctor_name, current_number=clean_number
             )
 
         if self.queue_active and valid_increment:
-            self._start_patient_timer(safe_number)
+            self._start_patient_timer(clean_number)
 
         if self.history_window is not None:
             self.history_window.refresh_history()
@@ -478,12 +486,12 @@ class AppController(QObject):
             self.dashboard_window.refresh_dashboard()
 
     def get_local_number(self) -> int:
-        return self._safe_number(self.get_local_state().get("number", 0))
+        return safe_number(self.get_local_state().get("number", 0))
 
     def set_surname(self, surname: str) -> None:
-        clean_surname = self._clean_surname(surname)
-        if clean_surname == self.current_surname and not (
-            self.queue_mode == "surname" and self.queue_active and clean_surname
+        surname_value = clean_surname(surname)
+        if surname_value == self.current_surname and not (
+            self.queue_mode == "surname" and self.queue_active and surname_value
         ):
             return
 
@@ -494,13 +502,13 @@ class AppController(QObject):
         if self.queue_mode == "surname" and self.queue_active:
             self._finish_current_patient()
 
-        self.current_surname = clean_surname
+        self.current_surname = surname_value
         self.config["current_surname"] = self.current_surname
         save_config(self.config)
 
         self.shared_state.update_local(current_surname=self.current_surname)
 
-        if self.queue_mode == "surname" and self.queue_active and clean_surname:
+        if self.queue_mode == "surname" and self.queue_active and surname_value:
             self._start_patient_timer(self.get_local_number())
 
     def can_recall(self) -> bool:
@@ -604,7 +612,7 @@ class AppController(QObject):
     def _start_patient_timer(self, patient_number: int) -> None:
         self._guard_local_patient_timer_update()
         self._patient_started_at = time.time()
-        self._patient_number = self._safe_number(patient_number)
+        self._patient_number = safe_number(patient_number)
         self._patient_prefix = self.queue_prefix
         self._patient_paused_at = None
         self._save_patient_timer_state()
@@ -698,16 +706,16 @@ class AppController(QObject):
             self.doctor_name = str(local_state.get("doctor_name", self.doctor_name)).strip()
 
             self.queue_active = bool(local_state.get("queue_active", self.queue_active))
-            self.queue_prefix = self._clean_queue_prefix(
+            self.queue_prefix = clean_queue_prefix(
                 local_state.get("queue_prefix", self.queue_prefix)
             )
-            self.queue_mode = self._clean_queue_mode(local_state.get("queue_mode", self.queue_mode))
-            self.current_surname = self._clean_surname(
+            self.queue_mode = clean_queue_mode(local_state.get("queue_mode", self.queue_mode))
+            self.current_surname = clean_surname(
                 local_state.get("current_surname", self.current_surname)
             )
             try:
                 turns = load_turns()
-                next_number = self._safe_number(local_state.get("number", 0))
+                next_number = safe_number(local_state.get("number", 0))
                 if turns.get(self.doctor_id) != next_number:
                     turns[self.doctor_id] = next_number
                     save_turns(turns)
@@ -722,10 +730,10 @@ class AppController(QObject):
             self.config["queue_mode"] = self.queue_mode
             self.config["current_surname"] = self.current_surname
 
-            remote_started_at = self._safe_timestamp(local_state.get("patient_started_at"))
-            remote_number = self._safe_optional_number(local_state.get("patient_number"))
-            remote_prefix = self._clean_queue_prefix(local_state.get("patient_prefix", ""))
-            remote_paused_at = self._safe_timestamp(local_state.get("patient_paused_at"))
+            remote_started_at = optional_timestamp(local_state.get("patient_started_at"))
+            remote_number = optional_number(local_state.get("patient_number"))
+            remote_prefix = clean_queue_prefix(local_state.get("patient_prefix", ""))
+            remote_paused_at = optional_timestamp(local_state.get("patient_paused_at"))
             remote_timer = (remote_started_at, remote_number, remote_prefix, remote_paused_at)
             local_timer = (
                 self._patient_started_at,
@@ -759,47 +767,3 @@ class AppController(QObject):
                     self.patient_timer_changed.emit(self.get_current_patient_timer())
 
         self.state_changed.emit(complete_state)
-
-    @staticmethod
-    def _clean_queue_prefix(value: object) -> str:
-        text = str(value or "").strip().upper()
-        if not text:
-            return ""
-        first = text[0]
-        return first if "A" <= first <= "Z" else ""
-
-    @staticmethod
-    def _clean_queue_mode(value: object) -> str:
-        return "surname" if str(value or "").strip().lower() == "surname" else "number"
-
-    @staticmethod
-    def _clean_surname(value: object) -> str:
-        return " ".join(str(value or "").strip().split())[:60]
-
-    @staticmethod
-    def _safe_timestamp(value: object) -> float | None:
-        if value is None:
-            return None
-        try:
-            timestamp = float(value)
-        except (TypeError, ValueError):
-            return None
-        if timestamp <= 0:
-            return None
-        return timestamp
-
-    @staticmethod
-    def _safe_optional_number(value: object) -> int | None:
-        if value is None:
-            return None
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return None
-
-    @staticmethod
-    def _safe_number(value: Any) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0

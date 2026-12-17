@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from app.resources import app_icon
 from app.shared_state import SharedState
+from app.values import clean_queue_mode, clean_queue_prefix, clean_surname, safe_number
 
 
 class DoctorDisplayCard(QFrame):
@@ -34,9 +35,9 @@ class DoctorDisplayCard(QFrame):
 
         self.doctor_id = doctor_id
         self._number = number
-        self._queue_prefix = self._clean_prefix(queue_prefix)
-        self._queue_mode = self._clean_queue_mode(queue_mode)
-        self._current_surname = self._clean_surname(current_surname)
+        self._queue_prefix = clean_queue_prefix(queue_prefix)
+        self._queue_mode = clean_queue_mode(queue_mode)
+        self._current_surname = clean_surname(current_surname)
 
         self.setObjectName("doctorCard")
 
@@ -87,22 +88,22 @@ class DoctorDisplayCard(QFrame):
     ) -> None:
         self.name_label.setText(doctor_name)
 
-        clean_prefix = self._clean_prefix(queue_prefix)
-        clean_mode = self._clean_queue_mode(queue_mode)
-        clean_surname = self._clean_surname(current_surname)
+        clean_prefix = clean_queue_prefix(queue_prefix)
+        clean_mode = clean_queue_mode(queue_mode)
+        surname_value = clean_surname(current_surname)
 
         if (
             number == self._number
             and clean_prefix == self._queue_prefix
             and clean_mode == self._queue_mode
-            and clean_surname == self._current_surname
+            and surname_value == self._current_surname
         ):
             return
 
         self._number = number
         self._queue_prefix = clean_prefix
         self._queue_mode = clean_mode
-        self._current_surname = clean_surname
+        self._current_surname = surname_value
 
         self.called_label.setText(self._called_text())
         self.number_label.setText(self._formatted_value())
@@ -125,22 +126,6 @@ class DoctorDisplayCard(QFrame):
         if self._queue_mode == "surname":
             return self._current_surname.upper() if self._current_surname else "—"
         return f"{self._queue_prefix}{self._number}"
-
-    @staticmethod
-    def _clean_queue_mode(value: object) -> str:
-        return "surname" if str(value or "").strip().lower() == "surname" else "number"
-
-    @staticmethod
-    def _clean_surname(value: object) -> str:
-        return " ".join(str(value or "").strip().split())[:80]
-
-    @staticmethod
-    def _clean_prefix(value: object) -> str:
-        text = str(value or "").strip().upper()
-        if not text:
-            return ""
-        first = text[0]
-        return first if "A" <= first <= "Z" else ""
 
     def _apply_shadow(self) -> None:
         shadow = QGraphicsDropShadowEffect(self)
@@ -404,7 +389,7 @@ class DisplayWindow(QMainWindow):
                     "current_surname": " ".join(
                         str(doctor_state.get("current_surname", "")).strip().split()
                     )[:80],
-                    "number": self._safe_number(doctor_state.get("number", 0)),
+                    "number": safe_number(doctor_state.get("number", 0)),
                 }
             )
 
@@ -436,7 +421,7 @@ class DisplayWindow(QMainWindow):
         for doctor in active_doctors:
             doctor_id = str(doctor["doctor_id"])
             doctor_name = str(doctor["doctor_name"])
-            number = self._safe_number(doctor["number"])
+            number = safe_number(doctor["number"])
             queue_prefix = str(doctor.get("queue_prefix", ""))
             queue_mode = str(doctor.get("queue_mode", "number"))
             current_surname = str(doctor.get("current_surname", ""))
@@ -486,10 +471,3 @@ class DisplayWindow(QMainWindow):
             card.deleteLater()
 
         self.doctor_cards.clear()
-
-    @staticmethod
-    def _safe_number(value: Any) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0

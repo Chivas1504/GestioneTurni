@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.paths import HISTORY_DIR, HISTORY_FILE, HISTORY_LOCK_FILE
+from app.values import clean_queue_prefix, safe_number
 
 LOCK_TIMEOUT_SECONDS = 8.0
 LOCK_RETRY_SECONDS = 0.05
@@ -34,7 +35,7 @@ def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int)
     _validate_doctor_id(doctor_id)
 
     clean_name = _clean_doctor_name(doctor_name)
-    safe_number = _safe_number(starting_number)
+    clean_number = safe_number(starting_number)
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -46,7 +47,7 @@ def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int)
 
         if existing_entry is not None:
             existing_entry["doctor_name"] = clean_name
-            existing_entry["last_number"] = safe_number
+            existing_entry["last_number"] = clean_number
 
             _update_statistics(existing_entry)
             _save_history_unlocked(history)
@@ -57,8 +58,8 @@ def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int)
             "date": today,
             "doctor_id": doctor_id,
             "doctor_name": clean_name,
-            "starting_number": safe_number,
-            "last_number": safe_number,
+            "starting_number": clean_number,
+            "last_number": clean_number,
             "patients_served": 0,
             "started_at": _current_time(),
             "ended_at": None,
@@ -77,7 +78,7 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
     _validate_doctor_id(doctor_id)
 
     clean_name = _clean_doctor_name(doctor_name)
-    safe_number = _safe_number(current_number)
+    clean_number = safe_number(current_number)
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -92,8 +93,8 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
                 "date": today,
                 "doctor_id": doctor_id,
                 "doctor_name": clean_name,
-                "starting_number": safe_number,
-                "last_number": safe_number,
+                "starting_number": clean_number,
+                "last_number": clean_number,
                 "patients_served": 0,
                 "started_at": _current_time(),
                 "ended_at": None,
@@ -106,7 +107,7 @@ def update_daily_queue(*, doctor_id: str, doctor_name: str, current_number: int)
 
         else:
             entry["doctor_name"] = clean_name
-            entry["last_number"] = safe_number
+            entry["last_number"] = clean_number
 
         _update_statistics(entry)
         _save_history_unlocked(history)
@@ -120,7 +121,7 @@ def end_daily_queue(
     _validate_doctor_id(doctor_id)
 
     clean_name = _clean_doctor_name(doctor_name)
-    safe_number = _safe_number(final_number)
+    clean_number = safe_number(final_number)
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -134,7 +135,7 @@ def end_daily_queue(
             return None
 
         entry["doctor_name"] = clean_name
-        entry["last_number"] = safe_number
+        entry["last_number"] = clean_number
         entry["ended_at"] = _current_time()
 
         _update_statistics(entry)
@@ -156,8 +157,8 @@ def record_patient_visit(
     _validate_doctor_id(doctor_id)
 
     clean_name = _clean_doctor_name(doctor_name)
-    safe_number = _safe_number(patient_number)
-    clean_prefix = _clean_queue_prefix(queue_prefix)
+    clean_number = safe_number(patient_number)
+    clean_prefix = clean_queue_prefix(queue_prefix)
 
     try:
         started_at = datetime.fromtimestamp(float(started_at_epoch))
@@ -188,9 +189,9 @@ def record_patient_visit(
 
         patient_visits.append(
             {
-                "number": safe_number,
+                "number": clean_number,
                 "queue_prefix": clean_prefix,
-                "ticket": f"{clean_prefix}{safe_number}",
+                "ticket": f"{clean_prefix}{clean_number}",
                 "started_at": started_at.isoformat(timespec="seconds"),
                 "ended_at": ended_at.isoformat(timespec="seconds"),
                 "duration_seconds": duration_seconds,
@@ -376,9 +377,9 @@ def _remove_stale_lock_if_needed() -> None:
 
 
 def _update_statistics(entry: dict[str, Any]) -> None:
-    starting_number = _safe_number(entry.get("starting_number", 0))
+    starting_number = safe_number(entry.get("starting_number", 0))
 
-    last_number = _safe_number(entry.get("last_number", 0))
+    last_number = safe_number(entry.get("last_number", 0))
 
     patients_served = max(0, last_number - starting_number)
 
@@ -477,8 +478,8 @@ def _normalise_entry(raw_entry: dict[str, Any]) -> dict[str, Any]:
         "date": entry_date,
         "doctor_id": doctor_id,
         "doctor_name": (_clean_doctor_name(raw_entry.get("doctor_name", ""))),
-        "starting_number": (_safe_number(raw_entry.get("starting_number", 0))),
-        "last_number": (_safe_number(raw_entry.get("last_number", 0))),
+        "starting_number": (safe_number(raw_entry.get("starting_number", 0))),
+        "last_number": (safe_number(raw_entry.get("last_number", 0))),
         "patients_served": 0,
         "started_at": started_at,
         "ended_at": ended_at,
@@ -520,8 +521,8 @@ def _normalise_patient_visits(value: object) -> list[dict[str, Any]]:
         if not isinstance(raw_visit, dict):
             continue
 
-        number = _safe_number(raw_visit.get("number", 0))
-        prefix = _clean_queue_prefix(raw_visit.get("queue_prefix", ""))
+        number = safe_number(raw_visit.get("number", 0))
+        prefix = clean_queue_prefix(raw_visit.get("queue_prefix", ""))
         started_at = _normalise_optional_datetime(raw_visit.get("started_at"))
         ended_at = _normalise_optional_datetime(raw_visit.get("ended_at"))
 
@@ -560,14 +561,6 @@ def _normalise_optional_datetime(value: object) -> str | None:
     return text
 
 
-def _clean_queue_prefix(value: object) -> str:
-    text = str(value or "").strip().upper()
-    if not text:
-        return ""
-    first = text[0]
-    return first if "A" <= first <= "Z" else ""
-
-
 def _validate_doctor_id(doctor_id: str) -> None:
     if not str(doctor_id).strip():
         raise ValueError(f"Identificativo medico non valido: {doctor_id}")
@@ -580,14 +573,6 @@ def _clean_doctor_name(doctor_name: object) -> str:
         raise ValueError("Il nome del medico non può essere vuoto.")
 
     return clean_name
-
-
-def _safe_number(value: object) -> int:
-    try:
-        return max(0, int(value))
-
-    except (TypeError, ValueError):
-        return 0
 
 
 def _current_time() -> str:

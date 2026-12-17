@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.values import clean_queue_mode, clean_queue_prefix, clean_surname, safe_number
+
 
 class StudioCard(QFrame):
     number_changed = Signal(int, str)
@@ -29,10 +31,10 @@ class StudioCard(QFrame):
     ) -> None:
         super().__init__()
 
-        self._number = self._safe_number(number)
-        self._queue_prefix = self._clean_prefix(queue_prefix)
-        self._queue_mode = self._clean_queue_mode(queue_mode)
-        self._surname = self._clean_surname(current_surname)
+        self._number = safe_number(number)
+        self._queue_prefix = clean_queue_prefix(queue_prefix)
+        self._queue_mode = clean_queue_mode(queue_mode)
+        self._surname = clean_surname(current_surname)
         self._recall_enabled = False
 
         self.setObjectName("studioCard")
@@ -191,13 +193,13 @@ class StudioCard(QFrame):
         if not text:
             self.manual_number_input.setFocus()
             return
-        self._set_number_from_user(self._safe_number(text), action="set")
+        self._set_number_from_user(safe_number(text), action="set")
         self.manual_number_input.clear()
 
     def call_surname(self) -> None:
         if self._queue_mode != "surname":
             return
-        surname = self._clean_surname(self.surname_input.text())
+        surname = clean_surname(self.surname_input.text())
         if not surname:
             self.surname_input.setFocus()
             return
@@ -240,27 +242,27 @@ class StudioCard(QFrame):
         self._set_number_from_user(0, action="reset")
 
     def set_number(self, number: int) -> None:
-        safe_number = self._safe_number(number)
-        if safe_number == self._number:
+        clean_number = safe_number(number)
+        if clean_number == self._number:
             return
-        self._number = safe_number
+        self._number = clean_number
         if self._queue_mode == "number":
             self.number_label.setText(self._formatted_value())
         self._fit_value_font()
         self._refresh_recall_buttons()
 
     def set_surname(self, surname: str) -> None:
-        clean_surname = self._clean_surname(surname)
-        if clean_surname == self._surname:
+        surname_value = clean_surname(surname)
+        if surname_value == self._surname:
             return
-        self._surname = clean_surname
+        self._surname = surname_value
         if self._queue_mode == "surname":
             self.number_label.setText(self._formatted_value())
         self._fit_value_font()
         self._refresh_recall_buttons()
 
     def set_queue_prefix(self, queue_prefix: str) -> None:
-        clean_prefix = self._clean_prefix(queue_prefix)
+        clean_prefix = clean_queue_prefix(queue_prefix)
         if clean_prefix == self._queue_prefix:
             return
         self._queue_prefix = clean_prefix
@@ -269,7 +271,7 @@ class StudioCard(QFrame):
         self._fit_value_font()
 
     def set_queue_mode(self, queue_mode: str) -> None:
-        clean_mode = self._clean_queue_mode(queue_mode)
+        clean_mode = clean_queue_mode(queue_mode)
         if clean_mode == self._queue_mode:
             return
         self._queue_mode = clean_mode
@@ -280,10 +282,10 @@ class StudioCard(QFrame):
         self.name_label.setText(self._clean_studio_name(studio_name))
 
     def _set_number_from_user(self, number: int, *, action: str) -> None:
-        safe_number = self._safe_number(number)
-        if safe_number == self._number:
+        clean_number = safe_number(number)
+        if clean_number == self._number:
             return
-        self._number = safe_number
+        self._number = clean_number
         self.number_label.setText(self._formatted_value())
         self._fit_value_font()
         self._refresh_recall_buttons()
@@ -379,29 +381,6 @@ class StudioCard(QFrame):
         if self._queue_mode == "surname":
             return self._surname.upper() if self._surname else "—"
         return f"{self._queue_prefix}{self._number}"
-
-    @staticmethod
-    def _clean_queue_mode(value: object) -> str:
-        return "surname" if str(value or "").strip().lower() == "surname" else "number"
-
-    @staticmethod
-    def _clean_surname(value: object) -> str:
-        return " ".join(str(value or "").strip().split())[:60]
-
-    @staticmethod
-    def _clean_prefix(value: object) -> str:
-        text = str(value or "").strip().upper()
-        if not text:
-            return ""
-        first = text[0]
-        return first if "A" <= first <= "Z" else ""
-
-    @staticmethod
-    def _safe_number(value: object) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0
 
     @staticmethod
     def _clean_studio_name(value: object) -> str:
