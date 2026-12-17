@@ -83,6 +83,8 @@ class MainWindow(QMainWindow):
         # una sola volta per paziente dopo che viene confermato.
         self._patient_warning_dialog = None
         self._patient_warning_key = None
+        self._patient_warning_ticket = None
+        self._patient_warning_elapsed = 0
         self._patient_warning_acknowledged_key = None
         self._patient_warning_sound_key = None
 
@@ -194,10 +196,25 @@ class MainWindow(QMainWindow):
         # due pazienti con lo stesso numero in sessioni differenti.
         warning_key = f"{ticket}|{started_at:.6f}"
         if warning_key != self._patient_warning_key:
-            self._close_patient_warning_dialog()
+            # Pausa/ripresa sposta l'ora di inizio ma il tempo trascorso continua:
+            # è lo stesso paziente e l'avviso già chiuso non deve ripartire.
+            same_patient = (
+                ticket == self._patient_warning_ticket
+                and elapsed >= self._patient_warning_elapsed - 2
+            )
+            if same_patient:
+                old_key = self._patient_warning_key
+                if self._patient_warning_acknowledged_key == old_key:
+                    self._patient_warning_acknowledged_key = warning_key
+                if self._patient_warning_sound_key == old_key:
+                    self._patient_warning_sound_key = warning_key
+            else:
+                self._close_patient_warning_dialog()
+                self._patient_warning_acknowledged_key = None
+                self._patient_warning_sound_key = None
             self._patient_warning_key = warning_key
-            self._patient_warning_acknowledged_key = None
-            self._patient_warning_sound_key = None
+        self._patient_warning_ticket = ticket
+        self._patient_warning_elapsed = elapsed
 
         warning_enabled = bool(self.controller.config.get("patient_time_warning_enabled", False))
         try:
@@ -296,6 +313,8 @@ class MainWindow(QMainWindow):
     def _reset_patient_warning_state(self) -> None:
         self._close_patient_warning_dialog()
         self._patient_warning_key = None
+        self._patient_warning_ticket = None
+        self._patient_warning_elapsed = 0
         self._patient_warning_acknowledged_key = None
         self._patient_warning_sound_key = None
 

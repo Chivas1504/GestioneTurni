@@ -45,6 +45,9 @@ class NetworkManager(QObject):
         super().__init__()
 
         self.doctor_id = doctor_id
+        # Identifica questa istanza nelle risposte di discovery: così un Server
+        # riconosce le proprie risposte anche se arrivano da un'altra scheda di rete.
+        self._instance_id = secrets.token_hex(8)
 
         self._role = "starting"
         self._server_address = ""
@@ -258,6 +261,7 @@ class NetworkManager(QObject):
                 "server_ip": self._get_local_ip(),
                 "heartbeat_port": HEARTBEAT_PORT,
                 "nonce": request.get("nonce"),
+                "instance_id": self._instance_id,
             }
 
             try:
@@ -472,12 +476,10 @@ class NetworkManager(QObject):
                     ):
                         continue
 
-                    if sender[0] == "127.0.0.1":
-                        candidates.add("127.0.0.1")
-                    else:
-                        address = str(response.get("server_ip") or sender[0]).strip()
-                        if address:
-                            candidates.add(address)
+                    # L'indirizzo da cui arriva la risposta è sempre raggiungibile;
+                    # quello dichiarato (server_ip) può essere di una VPN o di
+                    # un'altra scheda di rete.
+                    candidates.add(str(sender[0]))
         except OSError:
             return None
 
@@ -539,15 +541,14 @@ class NetworkManager(QObject):
                     if (
                         response.get("type") != DISCOVERY_RESPONSE
                         or response.get("nonce", nonce) != nonce
+                        or response.get("instance_id") == self._instance_id
                     ):
                         continue
 
-                    if sender[0] == "127.0.0.1":
-                        if not include_loopback:
-                            continue
-                        server_ip = "127.0.0.1"
-                    else:
-                        server_ip = str(response.get("server_ip") or sender[0]).strip()
+                    if sender[0] == "127.0.0.1" and not include_loopback:
+                        continue
+                    # Indirizzo da cui arriva la risposta (vedi discover_server_once).
+                    server_ip = str(sender[0]).strip()
 
                     if not server_ip or server_ip in excluded:
                         continue
@@ -580,7 +581,9 @@ class NetworkManager(QObject):
             # Regola stabile: tra più Server sopravvive quello con IP più
             # basso. Il/i Server con IP maggiore diventano Client e quindi
             # tutti i medici confluiscono nello stesso stato condiviso.
-            if self._server_sort_key(other_server) >= self._server_sort_key(local_address):
+            # Si confronta l'indirizzo di questo PC sulla stessa rete dell'altro.
+            own_address = self._get_local_ip(other_server)
+            if self._server_sort_key(other_server) >= self._server_sort_key(own_address):
                 continue
 
             self.status_changed.emit(
@@ -742,10 +745,11 @@ class NetworkManager(QObject):
         return {}
 
     @staticmethod
-    def _get_local_ip() -> str:
+    def _get_local_ip(towards: str = "8.8.8.8") -> str:
+        """Indirizzo di questo PC sulla scheda di rete usata per raggiungere `towards`."""
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ip_socket:
-                ip_socket.connect(("8.8.8.8", 80))
+                ip_socket.connect((towards, 80))
 
                 return str(ip_socket.getsockname()[0])
 
