@@ -4,16 +4,14 @@ import json
 import os
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-
-from app.paths import (
-    QUEUE_DIR,
-    get_turns_file as resolve_turns_file,
-    get_turns_lock_file as resolve_turns_lock_file,
-)
+from app.paths import QUEUE_DIR
+from app.paths import get_turns_file as resolve_turns_file
+from app.paths import get_turns_lock_file as resolve_turns_lock_file
 
 LOCK_TIMEOUT_SECONDS = 8.0
 LOCK_RETRY_SECONDS = 0.05
@@ -31,10 +29,6 @@ def set_active_storage_profile(profile: str | None) -> None:
         raise ValueError(f"Profilo di salvataggio non valido: {profile}")
 
     _active_storage_profile = profile
-
-
-def get_active_storage_profile() -> str | None:
-    return _active_storage_profile
 
 
 def get_turns_file() -> Path:
@@ -158,7 +152,7 @@ def _turns_file_lock() -> Iterator[None]:
 
             lock_information = (
                 f"pid={os.getpid()}\nthread={threading.get_ident()}\ncreated={time.time()}\n"
-            ).encode("utf-8")
+            ).encode()
 
             os.write(lock_descriptor, lock_information)
 

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from app.styles import DIALOG_STYLE
-
 import csv
 from datetime import datetime
 from pathlib import Path
@@ -24,9 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 from app.history_storage import clear_history_for_doctor, get_history_for_doctor
-
-
 from app.resources import app_icon
+from app.styles import DIALOG_STYLE
 
 
 class SortableTableItem(QTableWidgetItem):

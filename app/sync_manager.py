@@ -29,10 +29,6 @@ class SyncManager(QObject):
 
         self.shared_state.local_state_changed.connect(self._on_local_state_changed)
 
-    @property
-    def network_role(self) -> str:
-        return self._network_role
-
     def set_network_role(self, role: str) -> None:
         if role not in {"starting", "server", "client"}:
             role = "starting"

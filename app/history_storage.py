@@ -4,11 +4,11 @@ import json
 import os
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterator
-
+from typing import Any
 
 from app.paths import HISTORY_DIR, HISTORY_FILE, HISTORY_LOCK_FILE
 
@@ -28,13 +28,6 @@ def load_history() -> list[dict[str, Any]]:
 
     except (OSError, TimeoutError, ValueError, TypeError, json.JSONDecodeError):
         return []
-
-
-def save_history(history: list[dict[str, Any]]) -> None:
-    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-
-    with _history_file_lock():
-        _save_history_unlocked(history)
 
 
 def start_daily_queue(*, doctor_id: str, doctor_name: str, starting_number: int) -> dict[str, Any]:
@@ -336,7 +329,7 @@ def _history_file_lock() -> Iterator[None]:
 
             lock_data = (
                 f"pid={os.getpid()}\nthread={threading.get_ident()}\ncreated={time.time()}\n"
-            ).encode("utf-8")
+            ).encode()
 
             os.write(lock_descriptor, lock_data)
 

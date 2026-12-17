@@ -9,14 +9,14 @@ import socket
 import struct
 import threading
 import time
-from datetime import datetime
 import wave
 from collections.abc import Callable
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
-from app.version import APP_VERSION
 
+from app.version import APP_VERSION
 
 LOGGER = logging.getLogger(__name__)
 
@@ -83,11 +83,6 @@ class WebDisplayServer:
         self._http_server: _ReusableThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
-    @property
-    def is_running(self) -> bool:
-        with self._lock:
-            return self._http_server is not None
-
     def start(self) -> None:
         with self._lock:
             if self._http_server is not None:
@@ -130,9 +125,6 @@ class WebDisplayServer:
             thread.join(timeout=2.0)
 
         LOGGER.info("Display web arrestato")
-
-    def get_display_url(self) -> str:
-        return f"http://{self._local_address_provider()}:{self.port}/"
 
     def _build_handler_class(self):
         owner = self

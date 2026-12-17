@@ -4,7 +4,9 @@ import threading
 import time
 from copy import deepcopy
 from typing import Any
+
 from PySide6.QtCore import QObject, Signal
+
 from app.protocol import normalise_doctor_state, validate_doctor_id
 
 

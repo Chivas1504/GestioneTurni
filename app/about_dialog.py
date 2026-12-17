@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from app.styles import DIALOG_STYLE
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QLabel, QPushButton, QVBoxLayout
 
 from app.resources import app_icon
+from app.styles import DIALOG_STYLE
 from app.version import APP_AUTHOR, APP_COPYRIGHT, APP_DESCRIPTION, APP_NAME, APP_VERSION
 
 

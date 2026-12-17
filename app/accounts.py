@@ -5,7 +5,6 @@ import os
 import threading
 import time
 import uuid
-from pathlib import Path
 from typing import Any
 
 from app.auth import create_password_record, verify_password
@@ -49,12 +48,6 @@ class AccountStore:
             if not account or bool(account.get("deleted", False)):
                 return None
             return dict(account)
-
-    def get_record(self, doctor_id: str) -> dict[str, Any] | None:
-        """Restituisce anche gli eventuali tombstone di account eliminati."""
-        with self._lock:
-            account = self._accounts.get(str(doctor_id).strip())
-            return dict(account) if account else None
 
     def create(self, doctor_name: str, password: str) -> dict[str, Any]:
         clean_name = str(doctor_name).strip()

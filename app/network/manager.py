@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import random
 import secrets
-import logging
-from collections import OrderedDict
 import socket
 import threading
 import time
+from collections import OrderedDict
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
+
 from app.network.transport import client_exchange, receive_json, send_json
 
 LOGGER = logging.getLogger(__name__)
@@ -240,7 +241,7 @@ class NetworkManager(QObject):
             try:
                 raw_request, sender = discovery_socket.recvfrom(4096)
 
-            except socket.timeout:
+            except TimeoutError:
                 continue
 
             except OSError:
@@ -275,7 +276,7 @@ class NetworkManager(QObject):
             try:
                 connection, sender = heartbeat_socket.accept()
 
-            except socket.timeout:
+            except TimeoutError:
                 continue
 
             except OSError:
@@ -461,7 +462,7 @@ class NetworkManager(QObject):
                 while time.monotonic() < deadline:
                     try:
                         raw, sender = sock.recvfrom(4096)
-                    except socket.timeout:
+                    except TimeoutError:
                         break
 
                     response = cls._decode_message(raw)
@@ -529,7 +530,7 @@ class NetworkManager(QObject):
                 while not self._stop_event.is_set() and time.monotonic() < deadline:
                     try:
                         raw_response, sender = discovery_socket.recvfrom(4096)
-                    except socket.timeout:
+                    except TimeoutError:
                         break
                     except OSError:
                         return None

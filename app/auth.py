@@ -5,7 +5,6 @@ import hmac
 import secrets
 from typing import Any
 
-
 PASSWORD_ITERATIONS = 390_000
 PASSWORD_MIN_LENGTH = 4
 PASSWORD_MAX_LENGTH = 128
