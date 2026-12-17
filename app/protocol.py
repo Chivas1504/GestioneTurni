@@ -4,6 +4,14 @@ from copy import deepcopy
 from enum import Enum
 from typing import Any
 
+from app.values import (
+    clean_queue_mode,
+    clean_queue_prefix,
+    clean_surname,
+    optional_number,
+    optional_timestamp,
+)
+
 PROTOCOL_NAME = "gestione_turni"
 PROTOCOL_VERSION = 2
 
@@ -103,14 +111,14 @@ def normalise_doctor_state(
         updated_at = max(0.0, float(doctor_state.get("updated_at", 0.0)))
     except (TypeError, ValueError):
         updated_at = 0.0
-    patient_started_at = _normalise_optional_timestamp(doctor_state.get("patient_started_at"))
-    patient_paused_at = _normalise_optional_timestamp(doctor_state.get("patient_paused_at"))
-    patient_number = _normalise_optional_number(doctor_state.get("patient_number"))
+    patient_started_at = optional_timestamp(doctor_state.get("patient_started_at"))
+    patient_paused_at = optional_timestamp(doctor_state.get("patient_paused_at"))
+    patient_number = optional_number(doctor_state.get("patient_number"))
     patient_prefix = clean_queue_prefix(doctor_state.get("patient_prefix", ""))
     queue_mode = clean_queue_mode(doctor_state.get("queue_mode", "number"))
     current_surname = clean_surname(doctor_state.get("current_surname", ""))
     # Ora dell'ultimo "Richiama": il display ripete suono e lampeggio quando aumenta.
-    recalled_at = _normalise_optional_timestamp(doctor_state.get("recalled_at"))
+    recalled_at = optional_timestamp(doctor_state.get("recalled_at"))
 
     # Un timer senza paziente/avvio non è valido. In quel caso puliamo anche
     # l'eventuale stato di pausa ricevuto dalla rete.
@@ -136,38 +144,3 @@ def normalise_doctor_state(
         "online": bool(doctor_state.get("online", True)),
         "updated_at": updated_at,
     }
-
-
-def _normalise_optional_timestamp(value: object) -> float | None:
-    if value is None:
-        return None
-    try:
-        timestamp = float(value)
-    except (TypeError, ValueError):
-        return None
-    return timestamp if timestamp > 0 else None
-
-
-def _normalise_optional_number(value: object) -> int | None:
-    if value is None:
-        return None
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return None
-
-
-def clean_queue_prefix(value: object) -> str:
-    text = str(value or "").strip().upper()
-    if not text:
-        return ""
-    return text[0] if "A" <= text[0] <= "Z" else ""
-
-
-def clean_queue_mode(value: object) -> str:
-    text = str(value or "number").strip().lower()
-    return "surname" if text == "surname" else "number"
-
-
-def clean_surname(value: object) -> str:
-    return " ".join(str(value or "").strip().split())[:60]

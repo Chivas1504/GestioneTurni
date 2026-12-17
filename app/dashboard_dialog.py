@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from app.history_statistics import get_personal_dashboard
 from app.resources import app_icon
 from app.styles import DIALOG_STYLE
+from app.values import safe_number
 
 
 class StatisticCard(QFrame):
@@ -253,7 +254,7 @@ class DashboardDialog(QDialog):
         self._update_queue_status(bool(dashboard.get("queue_active", False)))
 
         self.current_number_card.update_content(
-            value=str(self._safe_int(dashboard.get("current_number", 0))),
+            value=str(safe_number(dashboard.get("current_number", 0))),
             subtitle=("Coda attiva" if dashboard.get("queue_active", False) else "Coda non attiva"),
         )
 
@@ -262,13 +263,13 @@ class DashboardDialog(QDialog):
         if not isinstance(today, dict):
             today = {}
 
-        today_patients = self._safe_int(today.get("patients_served", 0))
+        today_patients = safe_number(today.get("patients_served", 0))
 
-        today_duration = self._safe_int(today.get("duration_minutes", 0))
+        today_duration = safe_number(today.get("duration_minutes", 0))
 
         today_rate = today.get("patients_per_hour")
 
-        today_sessions = self._safe_int(today.get("sessions", 0))
+        today_sessions = safe_number(today.get("sessions", 0))
 
         self.today_patients_card.update_content(
             value=str(today_patients),
@@ -283,7 +284,7 @@ class DashboardDialog(QDialog):
             value=self._format_rate(today_rate), subtitle="Pazienti ogni ora"
         )
 
-        timed_patients = self._safe_int(today.get("timed_patients", 0))
+        timed_patients = safe_number(today.get("timed_patients", 0))
         average_patient_seconds = today.get("average_patient_seconds")
         self.today_patient_time_card.update_content(
             value=self._format_seconds(average_patient_seconds),
@@ -299,15 +300,15 @@ class DashboardDialog(QDialog):
         if not isinstance(month, dict):
             month = {}
 
-        month_patients = self._safe_int(month.get("patients_served", 0))
+        month_patients = safe_number(month.get("patients_served", 0))
 
-        month_active_days = self._safe_int(month.get("active_days", 0))
+        month_active_days = safe_number(month.get("active_days", 0))
 
         month_average = month.get("daily_average", 0.0)
 
         best_day_date = str(month.get("best_day_date", ""))
 
-        best_day_patients = self._safe_int(month.get("best_day_patients", 0))
+        best_day_patients = safe_number(month.get("best_day_patients", 0))
 
         self.month_patients_card.update_content(
             value=str(month_patients), subtitle="Totale del mese"
@@ -357,9 +358,9 @@ class DashboardDialog(QDialog):
 
         ended_at = self._short_time(last_session.get("ended_at"))
 
-        patients = self._safe_int(last_session.get("patients_served", 0))
+        patients = safe_number(last_session.get("patients_served", 0))
 
-        duration = self._safe_int(last_session.get("duration_minutes", 0))
+        duration = safe_number(last_session.get("duration_minutes", 0))
 
         rate = last_session.get("patients_per_hour")
 
@@ -382,13 +383,6 @@ class DashboardDialog(QDialog):
 
     def _apply_style(self) -> None:
         self.setStyleSheet(DIALOG_STYLE)
-
-    @staticmethod
-    def _safe_int(value: object) -> int:
-        try:
-            return max(0, int(value))
-        except (TypeError, ValueError):
-            return 0
 
     @staticmethod
     def _format_seconds(value: object) -> str:

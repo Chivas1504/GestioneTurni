@@ -12,6 +12,7 @@ from typing import Any
 from app.paths import QUEUE_DIR
 from app.paths import get_turns_file as resolve_turns_file
 from app.paths import get_turns_lock_file as resolve_turns_lock_file
+from app.values import safe_number
 
 LOCK_TIMEOUT_SECONDS = 8.0
 LOCK_RETRY_SECONDS = 0.05
@@ -203,7 +204,7 @@ def _normalise_turns(turns: dict[str, Any]) -> dict[str, int]:
     for key, value in turns.items():
         doctor_id = str(key).strip()
         if doctor_id:
-            result[doctor_id] = _safe_number(value)
+            result[doctor_id] = safe_number(value)
     if _active_storage_profile and _active_storage_profile not in result:
         result[_active_storage_profile] = 0
     return result
@@ -213,10 +214,3 @@ def _default_turns() -> dict[str, int]:
     if _active_storage_profile:
         return {_active_storage_profile: 0}
     return {}
-
-
-def _safe_number(value: object) -> int:
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0

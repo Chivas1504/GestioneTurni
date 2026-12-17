@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any
 
 from app.history_storage import get_history_for_doctor
+from app.values import optional_number, safe_number
 
 
 def get_personal_dashboard(
@@ -21,10 +22,10 @@ def get_personal_dashboard(
         entry for entry in history if str(entry.get("date", "")).startswith(current_month)
     ]
 
-    today_patients = sum(_safe_int(entry.get("patients_served", 0)) for entry in today_sessions)
+    today_patients = sum(safe_number(entry.get("patients_served", 0)) for entry in today_sessions)
 
     today_duration_minutes = sum(
-        _safe_optional_int(entry.get("duration_minutes")) or 0 for entry in today_sessions
+        optional_number(entry.get("duration_minutes")) or 0 for entry in today_sessions
     )
 
     today_rate = _calculate_rate(patients=today_patients, duration_minutes=today_duration_minutes)
@@ -36,7 +37,7 @@ def get_personal_dashboard(
         else None
     )
 
-    month_patients = sum(_safe_int(entry.get("patients_served", 0)) for entry in month_sessions)
+    month_patients = sum(safe_number(entry.get("patients_served", 0)) for entry in month_sessions)
 
     daily_totals = _group_patients_by_date(month_sessions)
 
@@ -104,7 +105,9 @@ def _group_patients_by_date(sessions: list[dict[str, Any]]) -> dict[str, int]:
         if not entry_date:
             continue
 
-        totals[entry_date] = totals.get(entry_date, 0) + _safe_int(entry.get("patients_served", 0))
+        totals[entry_date] = totals.get(entry_date, 0) + safe_number(
+            entry.get("patients_served", 0)
+        )
 
     return totals
 
@@ -118,8 +121,8 @@ def _find_last_completed_session(history: list[dict[str, Any]]) -> dict[str, Any
             "date": str(entry.get("date", "")),
             "started_at": str(entry.get("started_at", "")),
             "ended_at": str(entry.get("ended_at", "")),
-            "patients_served": _safe_int(entry.get("patients_served", 0)),
-            "duration_minutes": (_safe_optional_int(entry.get("duration_minutes"))),
+            "patients_served": safe_number(entry.get("patients_served", 0)),
+            "duration_minutes": (optional_number(entry.get("duration_minutes"))),
             "patients_per_hour": (_safe_optional_float(entry.get("patients_per_hour"))),
         }
 
@@ -131,23 +134,6 @@ def _calculate_rate(*, patients: int, duration_minutes: int) -> float | None:
         return None
 
     return round(patients / duration_minutes * 60, 2)
-
-
-def _safe_int(value: object) -> int:
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
-
-
-def _safe_optional_int(value: object) -> int | None:
-    if value is None:
-        return None
-
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return None
 
 
 def _safe_optional_float(value: object) -> float | None:

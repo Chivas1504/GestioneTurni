@@ -359,7 +359,7 @@ class NetworkTests(unittest.TestCase):
         manager = NetworkManager("doctor1")
         manager.send_message({"type": "test", "number": 3})
         with (
-            patch("app.network.manager.socket.create_connection") as connect,
+            patch("app.network.manager.socket.create_connection"),
             patch("app.network.manager.client_exchange", return_value={"type": "wrong"}),
         ):
             self.assertIsNone(manager._exchange_with_server("127.0.0.1"))
