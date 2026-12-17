@@ -37,14 +37,10 @@ class NetworkManager(QObject):
     status_changed = Signal(str)
     server_address_changed = Signal(str)
 
-
     message_received = Signal(object)
     account_records_received = Signal(object)
 
-    def __init__(
-        self,
-        doctor_id: str,
-    ) -> None:
+    def __init__(self, doctor_id: str) -> None:
         super().__init__()
 
         self.doctor_id = doctor_id
@@ -64,7 +60,6 @@ class NetworkManager(QObject):
         self._discovery_socket: socket.socket | None = None
         self._heartbeat_socket: socket.socket | None = None
 
-
         self._outbox: list[dict[str, Any]] = []
         self._peer_addresses: set[str] = set()
         self._latest_complete_state: dict[str, Any] | None = None
@@ -83,10 +78,7 @@ class NetworkManager(QObject):
                 server_record = dict(record)
                 server_record["updated_at"] = time.time()
                 try:
-                    store.merge_records(
-                        [server_record],
-                        authoritative=True,
-                    )
+                    store.merge_records([server_record], authoritative=True)
                 except TypeError:
                     store.merge_records([server_record])
             return
@@ -112,19 +104,14 @@ class NetworkManager(QObject):
             return sorted(self._peer_addresses)
 
     def start(self) -> None:
-        if (
-            self._main_thread
-            and self._main_thread.is_alive()
-        ):
+        if self._main_thread and self._main_thread.is_alive():
             return
 
         self._stop_event.clear()
         self._outbox_event.clear()
 
         self._main_thread = threading.Thread(
-            target=self._run,
-            name="gestione-turni-network-manager",
-            daemon=True,
+            target=self._run, name="gestione-turni-network-manager", daemon=True
         )
         self._main_thread.start()
 
@@ -133,10 +120,7 @@ class NetworkManager(QObject):
         self._outbox_event.set()
         self._close_server_sockets()
 
-    def send_message(
-        self,
-        message: object,
-    ) -> None:
+    def send_message(self, message: object) -> None:
         if not isinstance(message, dict):
             return
 
@@ -159,9 +143,7 @@ class NetworkManager(QObject):
         self._outbox_event.set()
 
     def _run(self) -> None:
-        self.status_changed.emit(
-            "Ricerca del server in corso..."
-        )
+        self.status_changed.emit("Ricerca del server in corso...")
 
         server_address = self._discover_server()
 
@@ -175,13 +157,9 @@ class NetworkManager(QObject):
         if self._stop_event.is_set():
             return
 
-
         base_delay = random.uniform(0.25, 0.85)
 
-        time.sleep(
-            base_delay
-            + random.uniform(0.05, 0.20)
-        )
+        time.sleep(base_delay + random.uniform(0.05, 0.20))
 
         if self._stop_event.is_set():
             return
@@ -193,24 +171,16 @@ class NetworkManager(QObject):
             return
 
         if self._start_server_services():
-            self._set_role(
-                "server",
-                self._get_local_ip(),
-            )
+            self._set_role("server", self._get_local_ip())
 
-            self.status_changed.emit(
-                "Questo computer gestisce temporaneamente "
-                "la condivisione."
-            )
+            self.status_changed.emit("Questo computer gestisce temporaneamente la condivisione.")
 
             # Anche se due PC diventano Server quasi nello stesso istante,
             # convergono automaticamente su un unico Server canonico.
             self._run_server_reconciliation()
             return
 
-        self.status_changed.emit(
-            "Un altro server è in avvio. Nuova ricerca..."
-        )
+        self.status_changed.emit("Un altro server è in avvio. Nuova ricerca...")
 
         time.sleep(0.8)
 
@@ -223,15 +193,10 @@ class NetworkManager(QObject):
             self._elect_server()
 
     def _start_server_services(self) -> bool:
-        heartbeat_socket = socket.socket(
-            socket.AF_INET,
-            socket.SOCK_STREAM,
-        )
+        heartbeat_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
         try:
-            heartbeat_socket.bind(
-                ("", HEARTBEAT_PORT)
-            )
+            heartbeat_socket.bind(("", HEARTBEAT_PORT))
             heartbeat_socket.listen(8)
             heartbeat_socket.settimeout(1.0)
 
@@ -239,15 +204,10 @@ class NetworkManager(QObject):
             heartbeat_socket.close()
             return False
 
-        discovery_socket = socket.socket(
-            socket.AF_INET,
-            socket.SOCK_DGRAM,
-        )
+        discovery_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
         try:
-            discovery_socket.bind(
-                ("", DISCOVERY_PORT)
-            )
+            discovery_socket.bind(("", DISCOVERY_PORT))
             discovery_socket.settimeout(1.0)
 
         except OSError:
@@ -255,42 +215,30 @@ class NetworkManager(QObject):
             discovery_socket.close()
             return False
 
-        self._heartbeat_socket = (
-            heartbeat_socket
-        )
-        self._discovery_socket = (
-            discovery_socket
-        )
+        self._heartbeat_socket = heartbeat_socket
+        self._discovery_socket = discovery_socket
 
         self._heartbeat_thread = threading.Thread(
-            target=self._heartbeat_server_loop,
-            name="gestione-turni-heartbeat-server",
-            daemon=True,
+            target=self._heartbeat_server_loop, name="gestione-turni-heartbeat-server", daemon=True
         )
         self._heartbeat_thread.start()
 
         self._discovery_thread = threading.Thread(
-            target=self._discovery_server_loop,
-            name="gestione-turni-discovery-server",
-            daemon=True,
+            target=self._discovery_server_loop, name="gestione-turni-discovery-server", daemon=True
         )
         self._discovery_thread.start()
 
         return True
 
     def _discovery_server_loop(self) -> None:
-        discovery_socket = (
-            self._discovery_socket
-        )
+        discovery_socket = self._discovery_socket
 
         if discovery_socket is None:
             return
 
         while not self._stop_event.is_set():
             try:
-                raw_request, sender = (
-                    discovery_socket.recvfrom(4096)
-                )
+                raw_request, sender = discovery_socket.recvfrom(4096)
 
             except socket.timeout:
                 continue
@@ -300,10 +248,7 @@ class NetworkManager(QObject):
 
             request = self._decode_message(raw_request)
 
-            if (
-                request.get("type")
-                != DISCOVERY_MESSAGE
-            ):
+            if request.get("type") != DISCOVERY_MESSAGE:
                 continue
 
             response = {
@@ -315,27 +260,20 @@ class NetworkManager(QObject):
             }
 
             try:
-                discovery_socket.sendto(
-                    json.dumps(response).encode("utf-8"),
-                    sender,
-                )
+                discovery_socket.sendto(json.dumps(response).encode("utf-8"), sender)
 
             except OSError:
                 continue
 
     def _heartbeat_server_loop(self) -> None:
-        heartbeat_socket = (
-            self._heartbeat_socket
-        )
+        heartbeat_socket = self._heartbeat_socket
 
         if heartbeat_socket is None:
             return
 
         while not self._stop_event.is_set():
             try:
-                connection, sender = (
-                    heartbeat_socket.accept()
-                )
+                connection, sender = heartbeat_socket.accept()
 
             except socket.timeout:
                 continue
@@ -344,9 +282,7 @@ class NetworkManager(QObject):
                 break
 
             with connection:
-                connection.settimeout(
-                    HEARTBEAT_TIMEOUT_SECONDS
-                )
+                connection.settimeout(HEARTBEAT_TIMEOUT_SECONDS)
 
                 try:
                     request = receive_json(connection)
@@ -361,7 +297,12 @@ class NetworkManager(QObject):
                 request_type = request.get("type")
                 if not isinstance(request_type, str):
                     continue
-                if request_type in {"GESTIONE_TURNI_ACCOUNTS_LIST", "GESTIONE_TURNI_ACCOUNT_AUTH", "GESTIONE_TURNI_ACCOUNT_CREATE", "GESTIONE_TURNI_ACCOUNT_DELETE"}:
+                if request_type in {
+                    "GESTIONE_TURNI_ACCOUNTS_LIST",
+                    "GESTIONE_TURNI_ACCOUNT_AUTH",
+                    "GESTIONE_TURNI_ACCOUNT_CREATE",
+                    "GESTIONE_TURNI_ACCOUNT_DELETE",
+                }:
                     response = self._handle_account_rpc(request)
                     try:
                         send_json(connection, response)
@@ -372,57 +313,58 @@ class NetworkManager(QObject):
                 if request_type != HEARTBEAT_MESSAGE:
                     continue
 
-                incoming_messages = request.get(
-                    "messages",
-                    [],
-                )
+                incoming_messages = request.get("messages", [])
 
-                if isinstance(
-                    incoming_messages,
-                    list,
-                ):
+                if isinstance(incoming_messages, list):
                     for message in incoming_messages[:1000]:
                         if not isinstance(message, dict):
                             continue
                         delivery_id = message.get("delivery_id")
-                        if delivery_id is not None and (not isinstance(delivery_id, str) or len(delivery_id) != 32):
+                        if delivery_id is not None and (
+                            not isinstance(delivery_id, str) or len(delivery_id) != 32
+                        ):
                             continue
                         if delivery_id in self._seen_messages:
                             continue
                         if message.get("type") == "complete_state":
                             continue
                         if message.get("type") == "doctor_update":
-                            doctor = message.get("payload", {}).get("doctor", {}) if isinstance(message.get("payload"), dict) else {}
-                            if not isinstance(doctor, dict) or doctor.get("doctor_id") != request.get("doctor_id"):
+                            doctor = (
+                                message.get("payload", {}).get("doctor", {})
+                                if isinstance(message.get("payload"), dict)
+                                else {}
+                            )
+                            if not isinstance(doctor, dict) or doctor.get(
+                                "doctor_id"
+                            ) != request.get("doctor_id"):
                                 continue
                         if message.get("type") == "__account_record":
                             store = self._account_store
                             if store is not None and hasattr(store, "merge_records"):
                                 record = message.get("record")
-                                if (isinstance(record, dict)
-                                        and record.get("doctor_id") == request.get("doctor_id")
-                                        and not record.get("deleted")):
+                                if (
+                                    isinstance(record, dict)
+                                    and record.get("doctor_id") == request.get("doctor_id")
+                                    and not record.get("deleted")
+                                ):
                                     server_record = dict(record)
                                     server_record["updated_at"] = time.time()
                                     try:
-                                        store.merge_records(
-                                            [server_record],
-                                            authoritative=True,
-                                        )
+                                        store.merge_records([server_record], authoritative=True)
                                     except TypeError:
                                         # Compatibilità temporanea con un eventuale
                                         # AccountStore precedente durante un update.
                                         store.merge_records([server_record])
-                                    self.account_records_received.emit(
-                                        [server_record]
-                                    )
+                                    self.account_records_received.emit([server_record])
                                     self._remember_delivery(delivery_id)
                             continue
                         self.message_received.emit(message)
                         self._remember_delivery(delivery_id)
 
                 with self._outbox_lock:
-                    latest = dict(self._latest_complete_state) if self._latest_complete_state else None
+                    latest = (
+                        dict(self._latest_complete_state) if self._latest_complete_state else None
+                    )
                 records = []
                 store = self._account_store
                 if store is not None and hasattr(store, "export_records"):
@@ -443,20 +385,39 @@ class NetworkManager(QObject):
         store = self._account_store
         request_type = str(request.get("type", ""))
         if store is None:
-            return {"type": request_type + "_RESPONSE", "ok": False, "error": "Archivio account non disponibile."}
+            return {
+                "type": request_type + "_RESPONSE",
+                "ok": False,
+                "error": "Archivio account non disponibile.",
+            }
         try:
             if request_type == "GESTIONE_TURNI_ACCOUNTS_LIST":
-                return {"type": "GESTIONE_TURNI_ACCOUNTS_LIST_RESPONSE", "ok": True, "accounts": store.list_public()}
+                return {
+                    "type": "GESTIONE_TURNI_ACCOUNTS_LIST_RESPONSE",
+                    "ok": True,
+                    "accounts": store.list_public(),
+                }
             if request_type == "GESTIONE_TURNI_ACCOUNT_AUTH":
-                account = store.verify(str(request.get("doctor_id", "")), str(request.get("password", "")))
-                return {"type": "GESTIONE_TURNI_ACCOUNT_AUTH_RESPONSE", "ok": account is not None, "account": account}
+                account = store.verify(
+                    str(request.get("doctor_id", "")), str(request.get("password", ""))
+                )
+                return {
+                    "type": "GESTIONE_TURNI_ACCOUNT_AUTH_RESPONSE",
+                    "ok": account is not None,
+                    "account": account,
+                }
             if request_type == "GESTIONE_TURNI_ACCOUNT_CREATE":
-                account = store.create(str(request.get("doctor_name", "")), str(request.get("password", "")))
-                return {"type": "GESTIONE_TURNI_ACCOUNT_CREATE_RESPONSE", "ok": True, "account": account}
+                account = store.create(
+                    str(request.get("doctor_name", "")), str(request.get("password", ""))
+                )
+                return {
+                    "type": "GESTIONE_TURNI_ACCOUNT_CREATE_RESPONSE",
+                    "ok": True,
+                    "account": account,
+                }
             if request_type == "GESTIONE_TURNI_ACCOUNT_DELETE":
                 record = store.delete(
-                    str(request.get("doctor_id", "")),
-                    str(request.get("password", "")),
+                    str(request.get("doctor_id", "")), str(request.get("password", ""))
                 )
                 self.account_records_received.emit([record])
                 return {
@@ -504,7 +465,10 @@ class NetworkManager(QObject):
                         break
 
                     response = cls._decode_message(raw)
-                    if response.get("type") != DISCOVERY_RESPONSE or response.get("nonce", nonce) != nonce:
+                    if (
+                        response.get("type") != DISCOVERY_RESPONSE
+                        or response.get("nonce", nonce) != nonce
+                    ):
                         continue
 
                     if sender[0] == "127.0.0.1":
@@ -522,7 +486,9 @@ class NetworkManager(QObject):
         return min(candidates, key=cls._server_sort_key)
 
     @classmethod
-    def account_rpc(cls, request: dict[str, Any], server_address: str | None = None) -> dict[str, Any] | None:
+    def account_rpc(
+        cls, request: dict[str, Any], server_address: str | None = None
+    ) -> dict[str, Any] | None:
         address = server_address or cls.discover_server_once()
         if not address:
             return None
@@ -534,28 +500,19 @@ class NetworkManager(QObject):
             return None
 
     def _discover_server(
-        self,
-        *,
-        exclude_addresses: set[str] | None = None,
-        include_loopback: bool = True,
+        self, *, exclude_addresses: set[str] | None = None, include_loopback: bool = True
     ) -> str | None:
         nonce = secrets.token_hex(16)
-        request = {
-            "type": DISCOVERY_MESSAGE,
-            "doctor_id": self.doctor_id,
-            "nonce": nonce,
-        }
+        request = {"type": DISCOVERY_MESSAGE, "doctor_id": self.doctor_id, "nonce": nonce}
         encoded_request = json.dumps(request).encode("utf-8")
-        excluded = {str(value).strip() for value in (exclude_addresses or set()) if str(value).strip()}
+        excluded = {
+            str(value).strip() for value in (exclude_addresses or set()) if str(value).strip()
+        }
         candidates: set[str] = set()
 
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as discovery_socket:
-                discovery_socket.setsockopt(
-                    socket.SOL_SOCKET,
-                    socket.SO_BROADCAST,
-                    1,
-                )
+                discovery_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
                 discovery_socket.settimeout(DISCOVERY_TIMEOUT_SECONDS)
 
                 destinations = [("255.255.255.255", DISCOVERY_PORT)]
@@ -569,10 +526,7 @@ class NetworkManager(QObject):
                         continue
 
                 deadline = time.monotonic() + DISCOVERY_TIMEOUT_SECONDS
-                while (
-                    not self._stop_event.is_set()
-                    and time.monotonic() < deadline
-                ):
+                while not self._stop_event.is_set() and time.monotonic() < deadline:
                     try:
                         raw_response, sender = discovery_socket.recvfrom(4096)
                     except socket.timeout:
@@ -581,7 +535,10 @@ class NetworkManager(QObject):
                         return None
 
                     response = self._decode_message(raw_response)
-                    if response.get("type") != DISCOVERY_RESPONSE or response.get("nonce", nonce) != nonce:
+                    if (
+                        response.get("type") != DISCOVERY_RESPONSE
+                        or response.get("nonce", nonce) != nonce
+                    ):
                         continue
 
                     if sender[0] == "127.0.0.1":
@@ -614,8 +571,7 @@ class NetworkManager(QObject):
                 return
 
             other_server = self._discover_server(
-                exclude_addresses={local_address, "127.0.0.1"},
-                include_loopback=False,
+                exclude_addresses={local_address, "127.0.0.1"}, include_loopback=False
             )
             if not other_server:
                 continue
@@ -627,8 +583,7 @@ class NetworkManager(QObject):
                 continue
 
             self.status_changed.emit(
-                "Rilevato un altro server di rete. "
-                "Unificazione automatica del display..."
+                "Rilevato un altro server di rete. Unificazione automatica del display..."
             )
             self._close_server_sockets()
             time.sleep(0.15)
@@ -643,23 +598,14 @@ class NetworkManager(QObject):
         except (TypeError, ValueError):
             return (999, 999, 999, 999)
 
-    def _run_as_client(
-        self,
-        server_address: str,
-    ) -> None:
+    def _run_as_client(self, server_address: str) -> None:
         with self._state_lock:
             if server_address and server_address != "127.0.0.1":
                 self._peer_addresses.add(server_address)
 
-        self._set_role(
-            "client",
-            server_address,
-        )
+        self._set_role("client", server_address)
 
-        self.status_changed.emit(
-            "Connesso al computer che gestisce "
-            "la condivisione."
-        )
+        self.status_changed.emit("Connesso al computer che gestisce la condivisione.")
 
         missed_heartbeats = 0
 
@@ -669,15 +615,11 @@ class NetworkManager(QObject):
             # resta impostato e provoca immediatamente un altro giro.
             self._outbox_event.clear()
 
-            response = self._exchange_with_server(
-                server_address
-            )
+            response = self._exchange_with_server(server_address)
 
             if response is not None:
                 if missed_heartbeats:
-                    self.status_changed.emit(
-                        "Connessione al server ripristinata."
-                    )
+                    self.status_changed.emit("Connessione al server ripristinata.")
 
                 missed_heartbeats = 0
 
@@ -685,20 +627,12 @@ class NetworkManager(QObject):
                 if isinstance(account_records, list) and account_records:
                     self.account_records_received.emit(account_records)
 
-                incoming_messages = response.get(
-                    "messages",
-                    [],
-                )
+                incoming_messages = response.get("messages", [])
 
-                if isinstance(
-                    incoming_messages,
-                    list,
-                ):
+                if isinstance(incoming_messages, list):
                     for message in incoming_messages:
                         if isinstance(message, dict):
-                            self.message_received.emit(
-                                message
-                            )
+                            self.message_received.emit(message)
 
             else:
                 missed_heartbeats += 1
@@ -709,28 +643,15 @@ class NetworkManager(QObject):
                     f"{MAX_MISSED_HEARTBEATS}"
                 )
 
-            if (
-                missed_heartbeats
-                >= MAX_MISSED_HEARTBEATS
-            ):
-                self.status_changed.emit(
-                    "Server disconnesso. "
-                    "Passaggio automatico in corso..."
-                )
+            if missed_heartbeats >= MAX_MISSED_HEARTBEATS:
+                self.status_changed.emit("Server disconnesso. Passaggio automatico in corso...")
 
-                replacement_server = (
-                    self._discover_server()
-                )
+                replacement_server = self._discover_server()
 
                 if replacement_server:
-                    server_address = (
-                        replacement_server
-                    )
+                    server_address = replacement_server
 
-                    self._set_role(
-                        "client",
-                        server_address,
-                    )
+                    self._set_role("client", server_address)
 
                     missed_heartbeats = 0
                     continue
@@ -741,35 +662,20 @@ class NetworkManager(QObject):
             # Normalmente il prossimo controllo avviene al ritmo
             # dell'heartbeat. Un aggiornamento locale del Client
             # interrompe però subito l'attesa tramite _outbox_event.
-            self._outbox_event.wait(
-                HEARTBEAT_INTERVAL_SECONDS
-            )
+            self._outbox_event.wait(HEARTBEAT_INTERVAL_SECONDS)
 
-    def _exchange_with_server(
-        self,
-        server_address: str,
-    ) -> dict[str, Any] | None:
+    def _exchange_with_server(self, server_address: str) -> dict[str, Any] | None:
         request = {
             "type": HEARTBEAT_MESSAGE,
             "doctor_id": self.doctor_id,
-            "messages": (
-                self._take_outbox_messages()
-            ),
+            "messages": (self._take_outbox_messages()),
         }
 
         try:
             with socket.create_connection(
-                (
-                    server_address,
-                    HEARTBEAT_PORT,
-                ),
-                timeout=(
-                    HEARTBEAT_TIMEOUT_SECONDS
-                ),
+                (server_address, HEARTBEAT_PORT), timeout=(HEARTBEAT_TIMEOUT_SECONDS)
             ) as connection:
-                connection.settimeout(
-                    HEARTBEAT_TIMEOUT_SECONDS
-                )
+                connection.settimeout(HEARTBEAT_TIMEOUT_SECONDS)
 
                 response = client_exchange(connection, request)
                 if response.get("type") != HEARTBEAT_RESPONSE:
@@ -780,65 +686,38 @@ class NetworkManager(QObject):
             self._restore_outbox_messages(request["messages"])
             return None
 
-    def _take_outbox_messages(
-        self,
-    ) -> list[dict[str, Any]]:
+    def _take_outbox_messages(self) -> list[dict[str, Any]]:
         with self._outbox_lock:
             messages = self._outbox[:1000]
             del self._outbox[:1000]
 
         return messages
 
-    def _restore_outbox_messages(
-        self,
-        messages: list[Any],
-    ) -> None:
-        valid_messages = [
-            dict(message)
-            for message in messages
-            if isinstance(message, dict)
-        ]
+    def _restore_outbox_messages(self, messages: list[Any]) -> None:
+        valid_messages = [dict(message) for message in messages if isinstance(message, dict)]
 
         if not valid_messages:
             return
 
         with self._outbox_lock:
-            self._outbox = (
-                valid_messages
-                + self._outbox
-            )
+            self._outbox = valid_messages + self._outbox
 
-    def _set_role(
-        self,
-        role: str,
-        server_address: str,
-    ) -> None:
+    def _set_role(self, role: str, server_address: str) -> None:
         with self._state_lock:
             self._role = role
-            self._server_address = (
-                server_address
-            )
+            self._server_address = server_address
 
         self.role_changed.emit(role)
-        self.server_address_changed.emit(
-            server_address
-        )
+        self.server_address_changed.emit(server_address)
 
     def _close_server_sockets(self) -> None:
-        discovery_socket = (
-            self._discovery_socket
-        )
-        heartbeat_socket = (
-            self._heartbeat_socket
-        )
+        discovery_socket = self._discovery_socket
+        heartbeat_socket = self._heartbeat_socket
 
         self._discovery_socket = None
         self._heartbeat_socket = None
 
-        for current_socket in (
-            discovery_socket,
-            heartbeat_socket,
-        ):
+        for current_socket in (discovery_socket, heartbeat_socket):
             if current_socket is None:
                 continue
 
@@ -849,22 +728,14 @@ class NetworkManager(QObject):
                 pass
 
     @staticmethod
-    def _decode_message(
-        raw_message: bytes,
-    ) -> dict[str, Any]:
+    def _decode_message(raw_message: bytes) -> dict[str, Any]:
         try:
-            decoded = json.loads(
-                raw_message.decode("utf-8")
-            )
+            decoded = json.loads(raw_message.decode("utf-8"))
 
             if isinstance(decoded, dict):
                 return decoded
 
-        except (
-            UnicodeDecodeError,
-            json.JSONDecodeError,
-            RecursionError,
-        ):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             pass
 
         return {}
@@ -872,17 +743,10 @@ class NetworkManager(QObject):
     @staticmethod
     def _get_local_ip() -> str:
         try:
-            with socket.socket(
-                socket.AF_INET,
-                socket.SOCK_DGRAM,
-            ) as ip_socket:
-                ip_socket.connect(
-                    ("8.8.8.8", 80)
-                )
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ip_socket:
+                ip_socket.connect(("8.8.8.8", 80))
 
-                return str(
-                    ip_socket.getsockname()[0]
-                )
+                return str(ip_socket.getsockname()[0])
 
         except OSError:
             return "127.0.0.1"

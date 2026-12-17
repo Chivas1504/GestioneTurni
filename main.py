@@ -18,6 +18,7 @@ from app.version import APP_NAME, APP_VERSION
 from app.window import MainWindow
 from app.updater import UpdateManager
 
+
 def migrate_legacy_accounts(store: AccountStore) -> None:
     for legacy_id in ("doctor1", "doctor2"):
         path = CONFIG_DIR / f"config_{legacy_id}.json"
@@ -41,7 +42,9 @@ def migrate_legacy_accounts(store: AccountStore) -> None:
             "password_iterations": int(data.get("password_iterations", 390000) or 390000),
             "patient_time_warning_enabled": bool(data.get("patient_time_warning_enabled", False)),
             "patient_time_warning_minutes": int(data.get("patient_time_warning_minutes", 15) or 15),
-            "patient_time_warning_sound_enabled": bool(data.get("patient_time_warning_sound_enabled", False)),
+            "patient_time_warning_sound_enabled": bool(
+                data.get("patient_time_warning_sound_enabled", False)
+            ),
             "updated_at": 1.0,
         }
         store.import_record(record)
@@ -62,11 +65,14 @@ def select_account(store: AccountStore) -> dict | None:
 
     def authenticate(doctor_id: str, password: str):
         if server:
-            response = NetworkManager.account_rpc({
-                "type": "GESTIONE_TURNI_ACCOUNT_AUTH",
-                "doctor_id": doctor_id,
-                "password": password,
-            }, server)
+            response = NetworkManager.account_rpc(
+                {
+                    "type": "GESTIONE_TURNI_ACCOUNT_AUTH",
+                    "doctor_id": doctor_id,
+                    "password": password,
+                },
+                server,
+            )
             if response and response.get("ok") and isinstance(response.get("account"), dict):
                 account = dict(response["account"])
                 store.import_record(account)
@@ -78,11 +84,14 @@ def select_account(store: AccountStore) -> dict | None:
 
     def create_account(name: str, password: str):
         if server:
-            response = NetworkManager.account_rpc({
-                "type": "GESTIONE_TURNI_ACCOUNT_CREATE",
-                "doctor_name": name,
-                "password": password,
-            }, server)
+            response = NetworkManager.account_rpc(
+                {
+                    "type": "GESTIONE_TURNI_ACCOUNT_CREATE",
+                    "doctor_name": name,
+                    "password": password,
+                },
+                server,
+            )
             if response and response.get("ok") and isinstance(response.get("account"), dict):
                 account = dict(response["account"])
                 store.import_record(account)
@@ -103,19 +112,38 @@ def prepare_account_config(account: dict) -> None:
     set_active_profile(doctor_id)
     set_active_storage_profile(doctor_id)
     config = load_config()
-    config.update({
-        "configured": True,
-        "doctor_id": doctor_id,
-        "doctor_name": str(account.get("doctor_name", "")).strip(),
-        "queue_prefix": str(account.get("queue_prefix", config.get("queue_prefix", ""))).strip().upper()[:1],
-        "queue_mode": str(account.get("queue_mode", config.get("queue_mode", "number"))),
-        "password_salt": str(account.get("password_salt", "")),
-        "password_hash": str(account.get("password_hash", "")),
-        "password_iterations": int(account.get("password_iterations", 390000) or 390000),
-        "patient_time_warning_enabled": bool(account.get("patient_time_warning_enabled", config.get("patient_time_warning_enabled", False))),
-        "patient_time_warning_minutes": int(account.get("patient_time_warning_minutes", config.get("patient_time_warning_minutes", 15)) or 15),
-        "patient_time_warning_sound_enabled": bool(account.get("patient_time_warning_sound_enabled", config.get("patient_time_warning_sound_enabled", False))),
-    })
+    config.update(
+        {
+            "configured": True,
+            "doctor_id": doctor_id,
+            "doctor_name": str(account.get("doctor_name", "")).strip(),
+            "queue_prefix": str(account.get("queue_prefix", config.get("queue_prefix", "")))
+            .strip()
+            .upper()[:1],
+            "queue_mode": str(account.get("queue_mode", config.get("queue_mode", "number"))),
+            "password_salt": str(account.get("password_salt", "")),
+            "password_hash": str(account.get("password_hash", "")),
+            "password_iterations": int(account.get("password_iterations", 390000) or 390000),
+            "patient_time_warning_enabled": bool(
+                account.get(
+                    "patient_time_warning_enabled",
+                    config.get("patient_time_warning_enabled", False),
+                )
+            ),
+            "patient_time_warning_minutes": int(
+                account.get(
+                    "patient_time_warning_minutes", config.get("patient_time_warning_minutes", 15)
+                )
+                or 15
+            ),
+            "patient_time_warning_sound_enabled": bool(
+                account.get(
+                    "patient_time_warning_sound_enabled",
+                    config.get("patient_time_warning_sound_enabled", False),
+                )
+            ),
+        }
+    )
     save_config(config)
 
 
@@ -128,6 +156,7 @@ def main() -> None:
 
     app = QApplication(sys.argv)
     from app.styles import apply_application_theme
+
     apply_application_theme(app)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)

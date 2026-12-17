@@ -30,7 +30,9 @@ def create_message(message_type: MessageType, payload: dict[str, Any]) -> dict[s
 
 
 def create_doctor_update(doctor_state: dict[str, Any]) -> dict[str, Any]:
-    return create_message(MessageType.DOCTOR_UPDATE, {"doctor": normalise_doctor_state(doctor_state)})
+    return create_message(
+        MessageType.DOCTOR_UPDATE, {"doctor": normalise_doctor_state(doctor_state)}
+    )
 
 
 def create_complete_state(state: dict[str, Any]) -> dict[str, Any]:
@@ -86,7 +88,9 @@ def normalise_complete_state(state: dict[str, Any]) -> dict[str, dict[str, Any]]
     return result
 
 
-def normalise_doctor_state(doctor_state: dict[str, Any], *, expected_doctor_id: str | None = None) -> dict[str, Any]:
+def normalise_doctor_state(
+    doctor_state: dict[str, Any], *, expected_doctor_id: str | None = None
+) -> dict[str, Any]:
     if not isinstance(doctor_state, dict):
         raise ValueError("Lo stato del medico deve essere un dizionario.")
     doctor_id = str(expected_doctor_id or doctor_state.get("doctor_id", "")).strip()
@@ -137,12 +141,20 @@ def normalise_doctor_state(doctor_state: dict[str, Any], *, expected_doctor_id: 
 def create_empty_doctor_state(doctor_id: str) -> dict[str, Any]:
     validate_doctor_id(doctor_id)
     return {
-        "doctor_id": doctor_id, "doctor_name": "", "queue_prefix": "",
-        "queue_mode": "number", "current_surname": "",
-        "number": 0, "queue_active": False, "patient_started_at": None,
-        "patient_number": None, "patient_prefix": "", "patient_paused_at": None,
+        "doctor_id": doctor_id,
+        "doctor_name": "",
+        "queue_prefix": "",
+        "queue_mode": "number",
+        "current_surname": "",
+        "number": 0,
+        "queue_active": False,
+        "patient_started_at": None,
+        "patient_number": None,
+        "patient_prefix": "",
+        "patient_paused_at": None,
         "recalled_at": None,
-        "online": False, "updated_at": 0.0,
+        "online": False,
+        "updated_at": 0.0,
     }
 
 
@@ -171,6 +183,7 @@ def clean_queue_prefix(value: object) -> str:
         return ""
     return text[0] if "A" <= text[0] <= "Z" else ""
 
+
 def clean_queue_mode(value: object) -> str:
     text = str(value or "number").strip().lower()
     return "surname" if text == "surname" else "number"
@@ -178,4 +191,3 @@ def clean_queue_mode(value: object) -> str:
 
 def clean_surname(value: object) -> str:
     return " ".join(str(value or "").strip().split())[:60]
-

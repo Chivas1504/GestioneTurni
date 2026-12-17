@@ -96,30 +96,21 @@ class WebDisplayServer:
             handler_class = self._build_handler_class()
 
             try:
-                http_server = _ReusableThreadingHTTPServer(
-                    ("", self.port),
-                    handler_class,
-                )
+                http_server = _ReusableThreadingHTTPServer(("", self.port), handler_class)
             except OSError as error:
                 LOGGER.error(
-                    "Impossibile avviare il display web sulla porta %s: %s",
-                    self.port,
-                    error,
+                    "Impossibile avviare il display web sulla porta %s: %s", self.port, error
                 )
                 return
 
             self._http_server = http_server
             self._thread = threading.Thread(
-                target=http_server.serve_forever,
-                name="gestione-turni-web-display",
-                daemon=True,
+                target=http_server.serve_forever, name="gestione-turni-web-display", daemon=True
             )
             self._thread.start()
 
         LOGGER.info(
-            "Display web avviato su http://%s:%s",
-            self._local_address_provider(),
-            self.port,
+            "Display web avviato su http://%s:%s", self._local_address_provider(), self.port
         )
 
     def stop(self) -> None:
@@ -141,9 +132,7 @@ class WebDisplayServer:
         LOGGER.info("Display web arrestato")
 
     def get_display_url(self) -> str:
-        return (
-            f"http://{self._local_address_provider()}:{self.port}/"
-        )
+        return f"http://{self._local_address_provider()}:{self.port}/"
 
     def _build_handler_class(self):
         owner = self
@@ -167,17 +156,11 @@ class WebDisplayServer:
                     return
 
                 if path == "/turn.mp3":
-                    self._send_bytes(
-                        NOTIFICATION_MP3,
-                        content_type="audio/mpeg",
-                    )
+                    self._send_bytes(NOTIFICATION_MP3, content_type="audio/mpeg")
                     return
 
                 if path == "/turn.wav":
-                    self._send_bytes(
-                        NOTIFICATION_WAV,
-                        content_type="audio/wav",
-                    )
+                    self._send_bytes(NOTIFICATION_WAV, content_type="audio/wav")
                     return
 
                 if path == "/favicon.ico":
@@ -186,10 +169,7 @@ class WebDisplayServer:
                     self.end_headers()
                     return
 
-                self._send_json(
-                    {"error": "Risorsa non trovata"},
-                    status_code=404,
-                )
+                self._send_json({"error": "Risorsa non trovata"}, status_code=404)
 
             def do_OPTIONS(self) -> None:  # noqa: N802
                 self.send_response(204)
@@ -200,51 +180,32 @@ class WebDisplayServer:
                 encoded = content.encode("utf-8")
                 self.send_response(200)
                 self._send_common_headers(
-                    content_type="text/html; charset=utf-8",
-                    content_length=len(encoded),
+                    content_type="text/html; charset=utf-8", content_length=len(encoded)
                 )
                 self.end_headers()
                 self.wfile.write(encoded)
 
             def _send_bytes(
-                self,
-                content: bytes,
-                *,
-                content_type: str,
-                status_code: int = 200,
+                self, content: bytes, *, content_type: str, status_code: int = 200
             ) -> None:
                 self.send_response(status_code)
-                self._send_common_headers(
-                    content_type=content_type,
-                    content_length=len(content),
-                )
+                self._send_common_headers(content_type=content_type, content_length=len(content))
                 self.end_headers()
                 self.wfile.write(content)
 
-            def _send_json(
-                self,
-                payload: dict[str, Any],
-                *,
-                status_code: int = 200,
-            ) -> None:
-                encoded = json.dumps(
-                    payload,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ).encode("utf-8")
+            def _send_json(self, payload: dict[str, Any], *, status_code: int = 200) -> None:
+                encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                )
                 self.send_response(status_code)
                 self._send_common_headers(
-                    content_type="application/json; charset=utf-8",
-                    content_length=len(encoded),
+                    content_type="application/json; charset=utf-8", content_length=len(encoded)
                 )
                 self.end_headers()
                 self.wfile.write(encoded)
 
             def _send_common_headers(
-                self,
-                *,
-                content_type: str | None = None,
-                content_length: int | None = None,
+                self, *, content_type: str | None = None, content_length: int | None = None
             ) -> None:
                 if content_type:
                     self.send_header("Content-Type", content_type)
@@ -260,28 +221,16 @@ class WebDisplayServer:
                 self.send_header("X-Content-Type-Options", "nosniff")
 
             def log_message(self, format_string: str, *args: object) -> None:
-                LOGGER.debug(
-                    "Display web %s - %s",
-                    self.client_address[0],
-                    format_string % args,
-                )
+                LOGGER.debug("Display web %s - %s", self.client_address[0], format_string % args)
 
         return DisplayRequestHandler
 
     def _build_payload(self) -> dict[str, Any]:
-        local_address = self._clean_ip(
-            self._local_address_provider()
-        )
-        server_address = self._clean_ip(
-            self._server_address_provider()
-        )
+        local_address = self._clean_ip(self._local_address_provider())
+        server_address = self._clean_ip(self._server_address_provider())
 
         candidates: list[str] = []
-        for address in [
-            local_address,
-            server_address,
-            *self._peer_addresses_provider(),
-        ]:
+        for address in [local_address, server_address, *self._peer_addresses_provider()]:
             clean_address = self._clean_ip(address)
             if clean_address and clean_address not in candidates:
                 candidates.append(clean_address)

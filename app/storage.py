@@ -24,9 +24,7 @@ FILE_OPERATION_RETRY_SECONDS = 0.10
 _active_storage_profile: str | None = None
 
 
-def set_active_storage_profile(
-    profile: str | None,
-) -> None:
+def set_active_storage_profile(profile: str | None) -> None:
     global _active_storage_profile
 
     if profile is not None and not str(profile).strip():
@@ -48,44 +46,26 @@ def get_turns_lock_file() -> Path:
 
 
 def load_turns() -> dict[str, int]:
-    QUEUE_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 
     try:
         with _turns_file_lock():
             return _load_turns_unlocked()
 
-    except (
-        OSError,
-        TimeoutError,
-        ValueError,
-        TypeError,
-        json.JSONDecodeError,
-    ):
+    except (OSError, TimeoutError, ValueError, TypeError, json.JSONDecodeError):
         raise OSError(
             "Impossibile leggere i turni salvati. La coda non è stata azzerata. "
             "Controlla il file dei turni e riprova."
         )
 
 
-def save_turns(
-    turns: dict[str, Any],
-) -> None:
-    QUEUE_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+def save_turns(turns: dict[str, Any]) -> None:
+    QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 
-    safe_turns = _normalise_turns(
-        turns
-    )
+    safe_turns = _normalise_turns(turns)
 
     with _turns_file_lock():
-        _save_turns_unlocked(
-            safe_turns
-        )
+        _save_turns_unlocked(safe_turns)
 
 
 def _load_turns_unlocked() -> dict[str, int]:
@@ -96,40 +76,23 @@ def _load_turns_unlocked() -> dict[str, int]:
 
     last_error: OSError | None = None
 
-    for attempt in range(
-        FILE_OPERATION_ATTEMPTS
-    ):
+    for attempt in range(FILE_OPERATION_ATTEMPTS):
         try:
-            with turns_file.open(
-                "r",
-                encoding="utf-8",
-            ) as file:
+            with turns_file.open("r", encoding="utf-8") as file:
                 raw_turns = json.load(file)
 
-            if not isinstance(
-                raw_turns,
-                dict,
-            ):
-                raise ValueError(
-                    "Formato dei turni non valido."
-                )
+            if not isinstance(raw_turns, dict):
+                raise ValueError("Formato dei turni non valido.")
 
-            return _normalise_turns(
-                raw_turns
-            )
+            return _normalise_turns(raw_turns)
 
         except PermissionError as error:
             last_error = error
 
-            if (
-                attempt
-                == FILE_OPERATION_ATTEMPTS - 1
-            ):
+            if attempt == FILE_OPERATION_ATTEMPTS - 1:
                 break
 
-            time.sleep(
-                FILE_OPERATION_RETRY_SECONDS
-            )
+            time.sleep(FILE_OPERATION_RETRY_SECONDS)
 
     if last_error is not None:
         raise last_error
@@ -137,41 +100,19 @@ def _load_turns_unlocked() -> dict[str, int]:
     return _default_turns()
 
 
-def _save_turns_unlocked(
-    turns: dict[str, int],
-) -> None:
+def _save_turns_unlocked(turns: dict[str, int]) -> None:
     turns_file = get_turns_file()
 
-    temporary_file = (
-        QUEUE_DIR
-        / (
-            f"{turns_file.stem}_"
-            f"{os.getpid()}_"
-            f"{threading.get_ident()}.tmp"
-        )
-    )
+    temporary_file = QUEUE_DIR / (f"{turns_file.stem}_{os.getpid()}_{threading.get_ident()}.tmp")
 
     try:
-        with temporary_file.open(
-            "w",
-            encoding="utf-8",
-        ) as file:
-            json.dump(
-                turns,
-                file,
-                ensure_ascii=False,
-                indent=4,
-            )
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(turns, file, ensure_ascii=False, indent=4)
 
             file.flush()
-            os.fsync(
-                file.fileno()
-            )
+            os.fsync(file.fileno())
 
-        _replace_with_retries(
-            source=temporary_file,
-            destination=turns_file,
-        )
+        _replace_with_retries(source=temporary_file, destination=turns_file)
 
     finally:
         if temporary_file.exists():
@@ -181,38 +122,21 @@ def _save_turns_unlocked(
                 pass
 
 
-def _replace_with_retries(
-    *,
-    source: Path,
-    destination: Path,
-) -> None:
+def _replace_with_retries(*, source: Path, destination: Path) -> None:
     last_error: OSError | None = None
 
-    for attempt in range(
-        FILE_OPERATION_ATTEMPTS
-    ):
+    for attempt in range(FILE_OPERATION_ATTEMPTS):
         try:
-            os.replace(
-                source,
-                destination,
-            )
+            os.replace(source, destination)
             return
 
-        except (
-            PermissionError,
-            OSError,
-        ) as error:
+        except (PermissionError, OSError) as error:
             last_error = error
 
-            if (
-                attempt
-                == FILE_OPERATION_ATTEMPTS - 1
-            ):
+            if attempt == FILE_OPERATION_ATTEMPTS - 1:
                 break
 
-            time.sleep(
-                FILE_OPERATION_RETRY_SECONDS
-            )
+            time.sleep(FILE_OPERATION_RETRY_SECONDS)
 
     if last_error is not None:
         raise last_error
@@ -220,56 +144,31 @@ def _replace_with_retries(
 
 @contextmanager
 def _turns_file_lock() -> Iterator[None]:
-    QUEUE_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 
     lock_file = get_turns_lock_file()
 
-    deadline = (
-        time.monotonic()
-        + LOCK_TIMEOUT_SECONDS
-    )
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
 
     lock_descriptor: int | None = None
 
     while lock_descriptor is None:
         try:
-            lock_descriptor = os.open(
-                lock_file,
-                (
-                    os.O_CREAT
-                    | os.O_EXCL
-                    | os.O_WRONLY
-                ),
-            )
+            lock_descriptor = os.open(lock_file, (os.O_CREAT | os.O_EXCL | os.O_WRONLY))
 
             lock_information = (
-                f"pid={os.getpid()}\n"
-                f"thread={threading.get_ident()}\n"
-                f"created={time.time()}\n"
+                f"pid={os.getpid()}\nthread={threading.get_ident()}\ncreated={time.time()}\n"
             ).encode("utf-8")
 
-            os.write(
-                lock_descriptor,
-                lock_information,
-            )
+            os.write(lock_descriptor, lock_information)
 
         except FileExistsError:
-            _remove_stale_lock_if_needed(
-                lock_file
-            )
+            _remove_stale_lock_if_needed(lock_file)
 
             if time.monotonic() >= deadline:
-                raise TimeoutError(
-                    "Impossibile ottenere il lock "
-                    "del file dei turni."
-                )
+                raise TimeoutError("Impossibile ottenere il lock del file dei turni.")
 
-            time.sleep(
-                LOCK_RETRY_SECONDS
-            )
+            time.sleep(LOCK_RETRY_SECONDS)
 
     try:
         yield
@@ -277,9 +176,7 @@ def _turns_file_lock() -> Iterator[None]:
     finally:
         if lock_descriptor is not None:
             try:
-                os.close(
-                    lock_descriptor
-                )
+                os.close(lock_descriptor)
             except OSError:
                 pass
 
@@ -291,19 +188,11 @@ def _turns_file_lock() -> Iterator[None]:
             pass
 
 
-def _remove_stale_lock_if_needed(
-    lock_file: Path,
-) -> None:
+def _remove_stale_lock_if_needed(lock_file: Path) -> None:
     try:
-        lock_age = (
-            time.time()
-            - lock_file.stat().st_mtime
-        )
+        lock_age = time.time() - lock_file.stat().st_mtime
 
-    except (
-        FileNotFoundError,
-        OSError,
-    ):
+    except (FileNotFoundError, OSError):
         return
 
     if lock_age <= LOCK_TIMEOUT_SECONDS:
@@ -311,16 +200,11 @@ def _remove_stale_lock_if_needed(
 
     try:
         lock_file.unlink()
-    except (
-        FileNotFoundError,
-        OSError,
-    ):
+    except (FileNotFoundError, OSError):
         pass
 
 
-def _normalise_turns(
-    turns: dict[str, Any],
-) -> dict[str, int]:
+def _normalise_turns(turns: dict[str, Any]) -> dict[str, int]:
     result: dict[str, int] = {}
     for key, value in turns.items():
         doctor_id = str(key).strip()
@@ -336,16 +220,9 @@ def _default_turns() -> dict[str, int]:
         return {_active_storage_profile: 0}
     return {}
 
-def _safe_number(
-    value: object,
-) -> int:
+
+def _safe_number(value: object) -> int:
     try:
-        return max(
-            0,
-            int(value),
-        )
-    except (
-        TypeError,
-        ValueError,
-    ):
+        return max(0, int(value))
+    except (TypeError, ValueError):
         return 0

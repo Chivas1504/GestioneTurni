@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 
 
 class StudioCard(QFrame):
-
     number_changed = Signal(int, str)
     surname_changed = Signal(str)
     recall_requested = Signal()
@@ -41,10 +40,7 @@ class StudioCard(QFrame):
 
         self.setMinimumHeight(310)
         self.setMaximumHeight(350)
-        self.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Preferred,
-        )
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
         self._build_interface(studio_name)
         self._refresh_mode_ui()
@@ -319,8 +315,12 @@ class StudioCard(QFrame):
         self.setMaximumHeight(310 if compact else 350)
         self.number_label.setMinimumHeight(78 if compact else 94)
         self.number_label.setMaximumHeight(112 if compact else 132)
-        self.main_layout.setContentsMargins(18 if compact else 24, 16 if compact else 20,
-                                           18 if compact else 24, 14 if compact else 18)
+        self.main_layout.setContentsMargins(
+            18 if compact else 24,
+            16 if compact else 20,
+            18 if compact else 24,
+            14 if compact else 18,
+        )
         self.main_layout.setSpacing(8 if compact else 12)
         self._apply_style()
         self.updateGeometry()
@@ -351,15 +351,20 @@ class StudioCard(QFrame):
         self._fit_value_font()
 
     def _fit_value_font(self) -> None:
-        size = (38 if self._compact_mode else 48) if self._queue_mode == "surname" else (76 if self._compact_mode else 94)
+        size = (
+            (38 if self._compact_mode else 48)
+            if self._queue_mode == "surname"
+            else (76 if self._compact_mode else 94)
+        )
         available_width = max(100, self.number_label.width() - 8)
         available_height = max(60, self.number_label.height() - 4)
         while size > 20:
             font = QFont("Segoe UI")
             font.setPixelSize(size)
             font.setWeight(QFont.Weight.DemiBold)
-            bounds = QFontMetrics(font).boundingRect(0, 0, available_width, 1000,
-                int(Qt.TextFlag.TextWordWrap), self._formatted_value())
+            bounds = QFontMetrics(font).boundingRect(
+                0, 0, available_width, 1000, int(Qt.TextFlag.TextWordWrap), self._formatted_value()
+            )
             if bounds.width() <= available_width and bounds.height() <= available_height:
                 break
             size -= 2

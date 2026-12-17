@@ -4,8 +4,14 @@ from typing import Any, Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFormLayout, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QVBoxLayout,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
 )
 
 from app.auth import validate_new_password
@@ -55,7 +61,11 @@ class AccountEntryDialog(QDialog):
 
     def _open_login(self) -> None:
         if not self.accounts:
-            QMessageBox.information(self, "Nessun account", "Non risultano account disponibili sulla rete. Crea il primo account medico.")
+            QMessageBox.information(
+                self,
+                "Nessun account",
+                "Non risultano account disponibili sulla rete. Crea il primo account medico.",
+            )
             return
         dialog = LoginAccountDialog(self.accounts, self.authenticate_callback, self)
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.account is not None:
@@ -79,7 +89,9 @@ class LoginAccountDialog(QDialog):
         self.resize(470, 260)
         self.account_combo = QComboBox()
         for account in accounts:
-            self.account_combo.addItem(str(account.get("doctor_name", "Medico")), str(account.get("doctor_id", "")))
+            self.account_combo.addItem(
+                str(account.get("doctor_name", "Medico")), str(account.get("doctor_id", ""))
+            )
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
         self.password.returnPressed.connect(self._accept_login)
@@ -101,7 +113,9 @@ class LoginAccountDialog(QDialog):
             return
         if account is None:
             QMessageBox.warning(self, "Accesso negato", "Password non corretta.")
-            self.password.selectAll(); self.password.setFocus(); return
+            self.password.selectAll()
+            self.password.setFocus()
+            return
         self.account = account
         self.accept()
 
@@ -114,25 +128,39 @@ class CreateAccountDialog(QDialog):
         self.setWindowTitle("Crea account")
         self.setModal(True)
         self.resize(470, 330)
-        self.name = QLineEdit(); self.name.setPlaceholderText("Es. Dott.ssa Rossi")
-        self.password = QLineEdit(); self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        self.confirm = QLineEdit(); self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("Es. Dott.ssa Rossi")
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.confirm = QLineEdit()
+        self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
         button = QPushButton("Crea account")
         button.clicked.connect(self._create)
-        form = QFormLayout(); form.addRow("Nome medico:", self.name); form.addRow("Password:", self.password); form.addRow("Conferma:", self.confirm)
-        layout = QVBoxLayout(self); layout.addLayout(form); layout.addWidget(button)
+        form = QFormLayout()
+        form.addRow("Nome medico:", self.name)
+        form.addRow("Password:", self.password)
+        form.addRow("Conferma:", self.confirm)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(button)
 
     def _create(self):
         name = self.name.text().strip()
         if not name:
-            QMessageBox.warning(self, "Nome mancante", "Inserisci il nome del medico o dello studio."); return
+            QMessageBox.warning(
+                self, "Nome mancante", "Inserisci il nome del medico o dello studio."
+            )
+            return
         error = validate_new_password(self.password.text())
         if error:
-            QMessageBox.warning(self, "Password non valida", error); return
+            QMessageBox.warning(self, "Password non valida", error)
+            return
         if self.password.text() != self.confirm.text():
-            QMessageBox.warning(self, "Password diverse", "Le due password non coincidono."); return
+            QMessageBox.warning(self, "Password diverse", "Le due password non coincidono.")
+            return
         try:
             self.account = self.create_account(name, self.password.text())
         except ValueError as exc:
-            QMessageBox.warning(self, "Impossibile creare l'account", str(exc)); return
+            QMessageBox.warning(self, "Impossibile creare l'account", str(exc))
+            return
         self.accept()

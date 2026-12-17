@@ -12,27 +12,42 @@ class SharedState(QObject):
     state_changed = Signal(object)
     local_state_changed = Signal(object)
 
-    def __init__(self, local_doctor_id: str, local_doctor_name: str, local_queue_prefix: str = "", local_queue_mode: str = "number", local_current_surname: str = "", local_number: int = 0, local_queue_active: bool = False, local_patient_started_at: float | None = None, local_patient_number: int | None = None, local_patient_prefix: str = "", local_patient_paused_at: float | None = None) -> None:
+    def __init__(
+        self,
+        local_doctor_id: str,
+        local_doctor_name: str,
+        local_queue_prefix: str = "",
+        local_queue_mode: str = "number",
+        local_current_surname: str = "",
+        local_number: int = 0,
+        local_queue_active: bool = False,
+        local_patient_started_at: float | None = None,
+        local_patient_number: int | None = None,
+        local_patient_prefix: str = "",
+        local_patient_paused_at: float | None = None,
+    ) -> None:
         super().__init__()
         validate_doctor_id(local_doctor_id)
         self.local_doctor_id = local_doctor_id
         self._lock = threading.RLock()
         self._state: dict[str, dict[str, Any]] = {}
-        self._state[local_doctor_id] = normalise_doctor_state({
-            "doctor_id": local_doctor_id,
-            "doctor_name": local_doctor_name,
-            "queue_prefix": local_queue_prefix,
-            "queue_mode": local_queue_mode,
-            "current_surname": local_current_surname,
-            "number": local_number,
-            "queue_active": local_queue_active,
-            "patient_started_at": local_patient_started_at,
-            "patient_number": local_patient_number,
-            "patient_prefix": local_patient_prefix,
-            "patient_paused_at": local_patient_paused_at,
-            "online": True,
-            "updated_at": time.time(),
-        })
+        self._state[local_doctor_id] = normalise_doctor_state(
+            {
+                "doctor_id": local_doctor_id,
+                "doctor_name": local_doctor_name,
+                "queue_prefix": local_queue_prefix,
+                "queue_mode": local_queue_mode,
+                "current_surname": local_current_surname,
+                "number": local_number,
+                "queue_active": local_queue_active,
+                "patient_started_at": local_patient_started_at,
+                "patient_number": local_patient_number,
+                "patient_prefix": local_patient_prefix,
+                "patient_paused_at": local_patient_paused_at,
+                "online": True,
+                "updated_at": time.time(),
+            }
+        )
 
     def get_all(self) -> dict[str, dict[str, Any]]:
         with self._lock:
@@ -41,18 +56,42 @@ class SharedState(QObject):
     def get_doctor(self, doctor_id: str) -> dict[str, Any]:
         validate_doctor_id(doctor_id)
         with self._lock:
-            return deepcopy(self._state.get(doctor_id, {
-                "doctor_id": doctor_id, "doctor_name": "", "queue_prefix": "",
-                "queue_mode": "number", "current_surname": "", "number": 0,
-                "queue_active": False, "patient_started_at": None, "patient_number": None,
-                "patient_prefix": "", "patient_paused_at": None,
-                "online": False, "updated_at": 0.0,
-            }))
+            return deepcopy(
+                self._state.get(
+                    doctor_id,
+                    {
+                        "doctor_id": doctor_id,
+                        "doctor_name": "",
+                        "queue_prefix": "",
+                        "queue_mode": "number",
+                        "current_surname": "",
+                        "number": 0,
+                        "queue_active": False,
+                        "patient_started_at": None,
+                        "patient_number": None,
+                        "patient_prefix": "",
+                        "patient_paused_at": None,
+                        "online": False,
+                        "updated_at": 0.0,
+                    },
+                )
+            )
 
     def get_local_doctor(self) -> dict[str, Any]:
         return self.get_doctor(self.local_doctor_id)
 
-    def update_local(self, *, doctor_name: str | None = None, queue_prefix: str | None = None, queue_mode: str | None = None, current_surname: str | None = None, number: int | None = None, queue_active: bool | None = None, online: bool | None = None, broadcast: bool = True) -> None:
+    def update_local(
+        self,
+        *,
+        doctor_name: str | None = None,
+        queue_prefix: str | None = None,
+        queue_mode: str | None = None,
+        current_surname: str | None = None,
+        number: int | None = None,
+        queue_active: bool | None = None,
+        online: bool | None = None,
+        broadcast: bool = True,
+    ) -> None:
         with self._lock:
             current = self.get_doctor(self.local_doctor_id)
             if doctor_name is not None:
@@ -73,7 +112,9 @@ class SharedState(QObject):
             if online is not None:
                 current["online"] = bool(online)
             current["updated_at"] = time.time()
-            self._state[self.local_doctor_id] = normalise_doctor_state(current, expected_doctor_id=self.local_doctor_id)
+            self._state[self.local_doctor_id] = normalise_doctor_state(
+                current, expected_doctor_id=self.local_doctor_id
+            )
             local_copy = deepcopy(self._state[self.local_doctor_id])
             all_copy = deepcopy(self._state)
         if broadcast:
@@ -89,7 +130,9 @@ class SharedState(QObject):
             previous = float(current.get("recalled_at") or 0.0)
             current["recalled_at"] = max(now, previous + 0.001)
             current["updated_at"] = now
-            self._state[self.local_doctor_id] = normalise_doctor_state(current, expected_doctor_id=self.local_doctor_id)
+            self._state[self.local_doctor_id] = normalise_doctor_state(
+                current, expected_doctor_id=self.local_doctor_id
+            )
             local_copy = deepcopy(self._state[self.local_doctor_id])
             all_copy = deepcopy(self._state)
         self.local_state_changed.emit(local_copy)
@@ -121,10 +164,7 @@ class SharedState(QObject):
     def apply_remote_doctor(self, doctor_state: dict[str, Any]) -> None:
         doctor_id = str(doctor_state.get("doctor_id", "")).strip()
         validate_doctor_id(doctor_id)
-        incoming = normalise_doctor_state(
-            doctor_state,
-            expected_doctor_id=doctor_id,
-        )
+        incoming = normalise_doctor_state(doctor_state, expected_doctor_id=doctor_id)
 
         with self._lock:
             current = self._state.get(doctor_id)
@@ -139,8 +179,7 @@ class SharedState(QObject):
             if (
                 doctor_id != self.local_doctor_id
                 and current is not None
-                and float(incoming.get("updated_at", 0.0))
-                < float(current.get("updated_at", 0.0))
+                and float(incoming.get("updated_at", 0.0)) < float(current.get("updated_at", 0.0))
             ):
                 return
 
@@ -161,10 +200,7 @@ class SharedState(QObject):
                 if not doctor_id:
                     continue
 
-                incoming = normalise_doctor_state(
-                    raw,
-                    expected_doctor_id=doctor_id,
-                )
+                incoming = normalise_doctor_state(raw, expected_doctor_id=doctor_id)
                 current = self._state.get(doctor_id)
 
                 # Lo stato completo arriva dal Server ed è autorevole per

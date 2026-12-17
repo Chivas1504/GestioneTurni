@@ -28,6 +28,7 @@ from app.resources import app_icon
 from app.version import APP_VERSION
 from app.updater import UpdateManager
 
+
 class SettingsDialog(QDialog):
     def __init__(
         self,
@@ -51,77 +52,39 @@ class SettingsDialog(QDialog):
 
         title_label = QLabel("Impostazioni")
         title_label.setObjectName("settingsTitle")
-        title_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft
-        )
+        title_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
         description_label = QLabel(
-            "Personalizza il medico e il comportamento "
-            "del display condiviso."
+            "Personalizza il medico e il comportamento del display condiviso."
         )
-        description_label.setObjectName(
-            "settingsDescription"
-        )
+        description_label.setObjectName("settingsDescription")
         description_label.setWordWrap(True)
-        description_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft
-        )
+        description_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
         section_doctor = QLabel("MEDICO")
         section_doctor.setObjectName("settingsSection")
 
         self.doctor_name_input = QLineEdit()
-        self.doctor_name_input.setPlaceholderText(
-            "Es. Dott.ssa Rossi"
-        )
+        self.doctor_name_input.setPlaceholderText("Es. Dott.ssa Rossi")
         self.doctor_name_input.setMaxLength(60)
         self.doctor_name_input.setMinimumHeight(46)
-        self.doctor_name_input.setText(
-            str(
-                current_config.get(
-                    "doctor_name",
-                    "",
-                )
-            )
-        )
+        self.doctor_name_input.setText(str(current_config.get("doctor_name", "")))
 
         doctor_form = QFormLayout()
         doctor_form.setVerticalSpacing(14)
 
         doctor_name_label = QLabel("Nome visualizzato:")
         doctor_name_label.setObjectName("settingsFormLabel")
-        doctor_form.addRow(
-            doctor_name_label,
-            self.doctor_name_input,
-        )
+        doctor_form.addRow(doctor_name_label, self.doctor_name_input)
 
         section_display = QLabel("DISPLAY")
         section_display.setObjectName("settingsSection")
 
-        self.fullscreen_checkbox = QCheckBox(
-            "Apri automaticamente il display "
-            "a schermo intero"
-        )
-        self.fullscreen_checkbox.setChecked(
-            bool(
-                current_config.get(
-                    "display_fullscreen",
-                    False,
-                )
-            )
-        )
+        self.fullscreen_checkbox = QCheckBox("Apri automaticamente il display a schermo intero")
+        self.fullscreen_checkbox.setChecked(bool(current_config.get("display_fullscreen", False)))
 
-        self.clock_checkbox = QCheckBox(
-            "Mostra l'orologio sul display"
-        )
-        self.clock_checkbox.setChecked(
-            bool(
-                current_config.get(
-                    "display_show_clock",
-                    True,
-                )
-            )
-        )
+        self.clock_checkbox = QCheckBox("Mostra l'orologio sul display")
+        self.clock_checkbox.setChecked(bool(current_config.get("display_show_clock", True)))
 
         section_timer = QLabel("TEMPO PAZIENTE")
         section_timer.setObjectName("settingsSection")
@@ -140,9 +103,7 @@ class SettingsDialog(QDialog):
         self.patient_warning_minutes.setValue(
             max(1, min(int(current_config.get("patient_time_warning_minutes", 15) or 15), 240))
         )
-        self.patient_warning_minutes.setEnabled(
-            self.patient_warning_checkbox.isChecked()
-        )
+        self.patient_warning_minutes.setEnabled(self.patient_warning_checkbox.isChecked())
 
         self.patient_warning_sound_checkbox = QCheckBox(
             "Riproduci anche un suono sul PC quando la soglia viene superata"
@@ -150,21 +111,18 @@ class SettingsDialog(QDialog):
         self.patient_warning_sound_checkbox.setChecked(
             bool(current_config.get("patient_time_warning_sound_enabled", False))
         )
-        self.patient_warning_sound_checkbox.setEnabled(
-            self.patient_warning_checkbox.isChecked()
-        )
+        self.patient_warning_sound_checkbox.setEnabled(self.patient_warning_checkbox.isChecked())
         self.patient_warning_checkbox.toggled.connect(self.patient_warning_minutes.setEnabled)
-        self.patient_warning_checkbox.toggled.connect(self.patient_warning_sound_checkbox.setEnabled)
+        self.patient_warning_checkbox.toggled.connect(
+            self.patient_warning_sound_checkbox.setEnabled
+        )
 
         timer_form = QFormLayout()
         timer_form.setVerticalSpacing(14)
 
         warning_threshold_label = QLabel("Soglia avviso:")
         warning_threshold_label.setObjectName("settingsFormLabel")
-        timer_form.addRow(
-            warning_threshold_label,
-            self.patient_warning_minutes,
-        )
+        timer_form.addRow(warning_threshold_label, self.patient_warning_minutes)
 
         section_security = QLabel("SICUREZZA")
         section_security.setObjectName("settingsSection")
@@ -172,9 +130,7 @@ class SettingsDialog(QDialog):
         self.change_password_button = QPushButton("Cambia password")
         self.change_password_button.setObjectName("settingsPasswordButton")
         self.change_password_button.setMinimumHeight(46)
-        self.change_password_button.clicked.connect(
-            self._change_password
-        )
+        self.change_password_button.clicked.connect(self._change_password)
 
         self.delete_account_button = QPushButton("Elimina account e tutti i dati")
         self.delete_account_button.setObjectName("settingsDeleteAccountButton")
@@ -187,68 +143,35 @@ class SettingsDialog(QDialog):
         self.check_updates_button.setMinimumHeight(46)
         self.check_updates_button.clicked.connect(
             lambda: self.update_manager.check_for_updates(manual=True)
-)
-        self.version_label = QLabel(
-            f"Gestione Turni · Versione {APP_VERSION}"
         )
-        self.version_label.setObjectName(
-            "settingsVersion"
-        )
-        self.version_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft
-        )
+        self.version_label = QLabel(f"Gestione Turni · Versione {APP_VERSION}")
+        self.version_label.setObjectName("settingsVersion")
+        self.version_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        self.about_button = QPushButton(
-            "Informazioni"
-        )
-        self.about_button.setObjectName(
-            "settingsAboutButton"
-        )
+        self.about_button = QPushButton("Informazioni")
+        self.about_button.setObjectName("settingsAboutButton")
         self.about_button.setMinimumHeight(50)
-        self.about_button.clicked.connect(
-            lambda: AboutDialog(self).exec()
-        )
+        self.about_button.clicked.connect(lambda: AboutDialog(self).exec())
 
         self.cancel_button = QPushButton("Annulla")
-        self.cancel_button.setObjectName(
-            "settingsCancelButton"
-        )
+        self.cancel_button.setObjectName("settingsCancelButton")
         self.cancel_button.setMinimumHeight(50)
-        self.cancel_button.clicked.connect(
-            self.reject
-        )
+        self.cancel_button.clicked.connect(self.reject)
 
-        self.save_button = QPushButton(
-            "Salva impostazioni"
-        )
-        self.save_button.setObjectName(
-            "settingsSaveButton"
-        )
+        self.save_button = QPushButton("Salva impostazioni")
+        self.save_button.setObjectName("settingsSaveButton")
         self.save_button.setMinimumHeight(50)
-        self.save_button.clicked.connect(
-            self.save_and_accept
-        )
+        self.save_button.clicked.connect(self.save_and_accept)
 
         buttons_layout = QHBoxLayout()
         buttons_layout.setSpacing(14)
-        buttons_layout.addWidget(
-            self.about_button
-        )
+        buttons_layout.addWidget(self.about_button)
         buttons_layout.addStretch()
-        buttons_layout.addWidget(
-            self.cancel_button
-        )
-        buttons_layout.addWidget(
-            self.save_button
-        )
+        buttons_layout.addWidget(self.cancel_button)
+        buttons_layout.addWidget(self.save_button)
 
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(
-            32,
-            28,
-            32,
-            22,
-        )
+        main_layout.setContentsMargins(32, 28, 32, 22)
         main_layout.setSpacing(12)
 
         main_layout.addWidget(title_label)
@@ -260,18 +183,11 @@ class SettingsDialog(QDialog):
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
-        scroll_area.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         scroll_content = QWidget()
         scroll_layout = QVBoxLayout(scroll_content)
-        scroll_layout.setContentsMargins(
-            0,
-            0,
-            0,
-            0,
-        )
+        scroll_layout.setContentsMargins(0, 0, 0, 0)
         scroll_layout.setSpacing(14)
 
         scroll_layout.addWidget(section_doctor)
@@ -349,23 +265,14 @@ class SettingsDialog(QDialog):
 
         self.account_deleted = True
         QMessageBox.information(
-            self,
-            "Account eliminato",
-            "L'account e tutti i dati associati sono stati eliminati.",
+            self, "Account eliminato", "L'account e tutti i dati associati sono stati eliminati."
         )
         self.accept()
 
     def _change_password(self) -> None:
-        dialog = ChangePasswordDialog(
-            current_config=self.current_config,
-            parent=self,
-        )
+        dialog = ChangePasswordDialog(current_config=self.current_config, parent=self)
 
-        if (
-            dialog.exec()
-            != QDialog.DialogCode.Accepted
-            or dialog.password_record is None
-        ):
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.password_record is None:
             return
 
         self._password_record = dialog.password_record
@@ -377,37 +284,22 @@ class SettingsDialog(QDialog):
         )
 
     def save_and_accept(self) -> None:
-        doctor_name = (
-            self.doctor_name_input.text().strip()
-        )
+        doctor_name = self.doctor_name_input.text().strip()
 
         if not doctor_name:
             QMessageBox.warning(
-                self,
-                "Nome mancante",
-                "Inserisci il nome del medico "
-                "o dello studio.",
+                self, "Nome mancante", "Inserisci il nome del medico o dello studio."
             )
             self.doctor_name_input.setFocus()
             return
 
         self.saved_settings = {
             "doctor_name": doctor_name,
-            "display_fullscreen": (
-                self.fullscreen_checkbox.isChecked()
-            ),
-            "display_show_clock": (
-                self.clock_checkbox.isChecked()
-            ),
-            "patient_time_warning_enabled": (
-                self.patient_warning_checkbox.isChecked()
-            ),
-            "patient_time_warning_minutes": (
-                self.patient_warning_minutes.value()
-            ),
-            "patient_time_warning_sound_enabled": (
-                self.patient_warning_sound_checkbox.isChecked()
-            ),
+            "display_fullscreen": (self.fullscreen_checkbox.isChecked()),
+            "display_show_clock": (self.clock_checkbox.isChecked()),
+            "patient_time_warning_enabled": (self.patient_warning_checkbox.isChecked()),
+            "patient_time_warning_minutes": (self.patient_warning_minutes.value()),
+            "patient_time_warning_sound_enabled": (self.patient_warning_sound_checkbox.isChecked()),
         }
 
         if self._password_record is not None:

@@ -32,9 +32,7 @@ DEFAULT_CONFIG = {
 }
 
 
-def set_active_profile(
-    profile: str | None,
-) -> None:
+def set_active_profile(profile: str | None) -> None:
     global _active_profile
 
     if profile is not None and not str(profile).strip():
@@ -52,10 +50,7 @@ def get_config_file():
 
 
 def load_config() -> dict[str, Any]:
-    CONFIG_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
     config_file = get_config_file()
 
@@ -63,76 +58,36 @@ def load_config() -> dict[str, Any]:
         default_config = DEFAULT_CONFIG.copy()
 
         if _active_profile is not None:
-            default_config["doctor_id"] = (
-                _active_profile
-            )
+            default_config["doctor_id"] = _active_profile
 
         return default_config
 
     try:
-        with config_file.open(
-            "r",
-            encoding="utf-8",
-        ) as file:
+        with config_file.open("r", encoding="utf-8") as file:
             data = json.load(file)
 
         if not isinstance(data, dict):
-            raise ValueError(
-                "Configurazione non valida."
-            )
+            raise ValueError("Configurazione non valida.")
 
-        doctor_id = str(
-            data.get("doctor_id", "")
-        )
+        doctor_id = str(data.get("doctor_id", ""))
 
         if _active_profile is not None:
             doctor_id = _active_profile
 
         return {
-            "configured": bool(
-                data.get("configured", False)
-            ),
+            "configured": bool(data.get("configured", False)),
             "doctor_id": doctor_id,
-            "doctor_name": str(
-                data.get("doctor_name", "")
-            ).strip(),
-            "queue_prefix": _clean_queue_prefix(
-                data.get("queue_prefix", "")
-            ),
-            "queue_mode": _clean_queue_mode(
-                data.get("queue_mode", "number")
-            ),
-            "current_surname": _clean_surname(
-                data.get("current_surname", "")
-            ),
-            "queue_active": bool(
-                data.get("queue_active", False)
-            ),
-            "display_fullscreen": bool(
-                data.get(
-                    "display_fullscreen",
-                    False,
-                )
-            ),
-            "display_show_clock": bool(
-                data.get(
-                    "display_show_clock",
-                    True,
-                )
-            ),
-            "password_salt": str(
-                data.get("password_salt", "")
-            ).strip(),
-            "password_hash": str(
-                data.get("password_hash", "")
-            ).strip(),
-            "password_iterations": int(
-                data.get("password_iterations", 390000)
-                or 390000
-            ),
-            "patient_time_warning_enabled": bool(
-                data.get("patient_time_warning_enabled", False)
-            ),
+            "doctor_name": str(data.get("doctor_name", "")).strip(),
+            "queue_prefix": _clean_queue_prefix(data.get("queue_prefix", "")),
+            "queue_mode": _clean_queue_mode(data.get("queue_mode", "number")),
+            "current_surname": _clean_surname(data.get("current_surname", "")),
+            "queue_active": bool(data.get("queue_active", False)),
+            "display_fullscreen": bool(data.get("display_fullscreen", False)),
+            "display_show_clock": bool(data.get("display_show_clock", True)),
+            "password_salt": str(data.get("password_salt", "")).strip(),
+            "password_hash": str(data.get("password_hash", "")).strip(),
+            "password_iterations": int(data.get("password_iterations", 390000) or 390000),
+            "patient_time_warning_enabled": bool(data.get("patient_time_warning_enabled", False)),
             "patient_time_warning_minutes": _safe_warning_minutes(
                 data.get("patient_time_warning_minutes", 15)
             ),
@@ -145,33 +100,19 @@ def load_config() -> dict[str, Any]:
             "patient_prefix": _clean_queue_prefix(data.get("patient_prefix", "")),
         }
 
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        json.JSONDecodeError,
-    ):
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
         fallback = DEFAULT_CONFIG.copy()
 
         if _active_profile is not None:
-            fallback["doctor_id"] = (
-                _active_profile
-            )
+            fallback["doctor_id"] = _active_profile
 
         return fallback
 
 
-def save_config(
-    config: dict[str, Any],
-) -> None:
-    CONFIG_DIR.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+def save_config(config: dict[str, Any]) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
-    doctor_id = str(
-        config.get("doctor_id", "")
-    )
+    doctor_id = str(config.get("doctor_id", ""))
 
     if _active_profile is not None:
         doctor_id = _active_profile
@@ -180,50 +121,19 @@ def save_config(
         raise ValueError("Identificativo medico non valido.")
 
     safe_config = {
-        "configured": bool(
-            config.get("configured", False)
-        ),
+        "configured": bool(config.get("configured", False)),
         "doctor_id": doctor_id,
-        "doctor_name": str(
-            config.get("doctor_name", "")
-        ).strip(),
-        "queue_prefix": _clean_queue_prefix(
-            config.get("queue_prefix", "")
-        ),
-        "queue_mode": _clean_queue_mode(
-            config.get("queue_mode", "number")
-        ),
-        "current_surname": _clean_surname(
-            config.get("current_surname", "")
-        ),
-        "queue_active": bool(
-            config.get("queue_active", False)
-        ),
-        "display_fullscreen": bool(
-            config.get(
-                "display_fullscreen",
-                False,
-            )
-        ),
-        "display_show_clock": bool(
-            config.get(
-                "display_show_clock",
-                True,
-            )
-        ),
-        "password_salt": str(
-            config.get("password_salt", "")
-        ).strip(),
-        "password_hash": str(
-            config.get("password_hash", "")
-        ).strip(),
-        "password_iterations": int(
-            config.get("password_iterations", 390000)
-            or 390000
-        ),
-        "patient_time_warning_enabled": bool(
-            config.get("patient_time_warning_enabled", False)
-        ),
+        "doctor_name": str(config.get("doctor_name", "")).strip(),
+        "queue_prefix": _clean_queue_prefix(config.get("queue_prefix", "")),
+        "queue_mode": _clean_queue_mode(config.get("queue_mode", "number")),
+        "current_surname": _clean_surname(config.get("current_surname", "")),
+        "queue_active": bool(config.get("queue_active", False)),
+        "display_fullscreen": bool(config.get("display_fullscreen", False)),
+        "display_show_clock": bool(config.get("display_show_clock", True)),
+        "password_salt": str(config.get("password_salt", "")).strip(),
+        "password_hash": str(config.get("password_hash", "")).strip(),
+        "password_iterations": int(config.get("password_iterations", 390000) or 390000),
+        "patient_time_warning_enabled": bool(config.get("patient_time_warning_enabled", False)),
         "patient_time_warning_minutes": _safe_warning_minutes(
             config.get("patient_time_warning_minutes", 15)
         ),

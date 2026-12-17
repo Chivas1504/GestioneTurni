@@ -21,6 +21,7 @@ from app.shared_state import SharedState
 
 from app.resources import app_icon
 
+
 class DoctorDisplayCard(QFrame):
     def __init__(
         self,
@@ -41,10 +42,7 @@ class DoctorDisplayCard(QFrame):
 
         self.setObjectName("doctorCard")
 
-        self.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding,
-        )
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         self.name_label = QLabel(doctor_name)
         self.name_label.setObjectName("displayDoctorName")
@@ -60,10 +58,7 @@ class DoctorDisplayCard(QFrame):
         self.number_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.number_label.setTextFormat(Qt.TextFormat.PlainText)
         self.number_label.setWordWrap(True)
-        self.number_label.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding,
-        )
+        self.number_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         self.status_label = QLabel("Recarsi presso lo studio indicato")
         self.status_label.setObjectName("displayDoctorStatus")
@@ -116,10 +111,7 @@ class DoctorDisplayCard(QFrame):
         self._apply_value_style()
 
     def _apply_value_style(self) -> None:
-        self.number_label.setProperty(
-            "queueMode",
-            self._queue_mode,
-        )
+        self.number_label.setProperty("queueMode", self._queue_mode)
 
         style = self.number_label.style()
         style.unpolish(self.number_label)
@@ -161,10 +153,7 @@ class DoctorDisplayCard(QFrame):
 
 
 class DisplayWindow(QMainWindow):
-    def __init__(
-        self,
-        shared_state: SharedState,
-    ) -> None:
+    def __init__(self, shared_state: SharedState) -> None:
         super().__init__()
 
         self.setWindowIcon(app_icon())
@@ -192,10 +181,7 @@ class DisplayWindow(QMainWindow):
 
         self.brand_label = QLabel("STUDIO MEDICO")
         self.brand_label.setObjectName("displayBrand")
-        self.brand_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft
-            | Qt.AlignmentFlag.AlignVCenter
-        )
+        self.brand_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         self.title_label = QLabel("Sala d’attesa")
         self.title_label.setObjectName("displayTitle")
@@ -203,10 +189,7 @@ class DisplayWindow(QMainWindow):
 
         self.clock_label = QLabel()
         self.clock_label.setObjectName("displayClock")
-        self.clock_label.setAlignment(
-            Qt.AlignmentFlag.AlignRight
-            | Qt.AlignmentFlag.AlignVCenter
-        )
+        self.clock_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
@@ -227,8 +210,7 @@ class DisplayWindow(QMainWindow):
         self.empty_title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.empty_message_label = QLabel(
-            "Le chiamate compariranno su questo schermo "
-            "all’apertura degli ambulatori."
+            "Le chiamate compariranno su questo schermo all’apertura degli ambulatori."
         )
         self.empty_message_label.setObjectName("displayEmptyMessage")
         self.empty_message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -254,8 +236,7 @@ class DisplayWindow(QMainWindow):
         self.footer_line.setFrameShape(QFrame.Shape.HLine)
 
         self.footer_label = QLabel(
-            "Attendere il proprio turno e controllare "
-            "la chiamata sullo schermo"
+            "Attendere il proprio turno e controllare la chiamata sullo schermo"
         )
         self.footer_label.setObjectName("displayFooter")
         self.footer_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -384,17 +365,10 @@ class DisplayWindow(QMainWindow):
     def update_clock(self) -> None:
         self.clock_label.setText(datetime.now().strftime("%H:%M"))
 
-    def apply_preferences(
-        self,
-        *,
-        show_clock: bool,
-    ) -> None:
+    def apply_preferences(self, *, show_clock: bool) -> None:
         self.clock_label.setVisible(bool(show_clock))
 
-    def update_display(
-        self,
-        complete_state: object,
-    ) -> None:
+    def update_display(self, complete_state: object) -> None:
         if not isinstance(complete_state, dict):
             return
 
@@ -406,10 +380,7 @@ class DisplayWindow(QMainWindow):
 
         self._show_active_queues(active_doctors)
 
-    def _extract_active_doctors(
-        self,
-        complete_state: dict[str, Any],
-    ) -> list[dict[str, Any]]:
+    def _extract_active_doctors(self, complete_state: dict[str, Any]) -> list[dict[str, Any]]:
         active_doctors: list[dict[str, Any]] = []
 
         for doctor_id, doctor_state in complete_state.items():
@@ -419,32 +390,23 @@ class DisplayWindow(QMainWindow):
             if not bool(doctor_state.get("queue_active", False)):
                 continue
 
-            doctor_name = str(
-                doctor_state.get("doctor_name", "Medico")
-            ).strip()
+            doctor_name = str(doctor_state.get("doctor_name", "Medico")).strip()
 
             active_doctors.append(
                 {
                     "doctor_id": doctor_id,
                     "doctor_name": doctor_name or "Medico",
-                    "queue_prefix": str(
-                        doctor_state.get("queue_prefix", "")
-                    ).strip().upper()[:1],
+                    "queue_prefix": str(doctor_state.get("queue_prefix", "")).strip().upper()[:1],
                     "queue_mode": (
                         "surname"
-                        if str(
-                            doctor_state.get("queue_mode", "number")
-                        ).strip().lower() == "surname"
+                        if str(doctor_state.get("queue_mode", "number")).strip().lower()
+                        == "surname"
                         else "number"
                     ),
                     "current_surname": " ".join(
-                        str(
-                            doctor_state.get("current_surname", "")
-                        ).strip().split()
+                        str(doctor_state.get("current_surname", "")).strip().split()
                     )[:80],
-                    "number": self._safe_number(
-                        doctor_state.get("number", 0)
-                    ),
+                    "number": self._safe_number(doctor_state.get("number", 0)),
                 }
             )
 
@@ -457,19 +419,13 @@ class DisplayWindow(QMainWindow):
         self.footer_line.hide()
         self.empty_container.show()
 
-    def _show_active_queues(
-        self,
-        active_doctors: list[dict[str, Any]],
-    ) -> None:
+    def _show_active_queues(self, active_doctors: list[dict[str, Any]]) -> None:
         self.empty_container.hide()
         self.cards_container.show()
         self.footer_line.show()
         self.footer_label.show()
 
-        active_ids = {
-            str(doctor["doctor_id"])
-            for doctor in active_doctors
-        }
+        active_ids = {str(doctor["doctor_id"]) for doctor in active_doctors}
 
         for doctor_id in list(self.doctor_cards):
             if doctor_id in active_ids:
@@ -515,23 +471,14 @@ class DisplayWindow(QMainWindow):
         else:
             self.showFullScreen()
 
-    def keyPressEvent(
-        self,
-        event: QKeyEvent,
-    ) -> None:
-        if event.key() in {
-            Qt.Key.Key_Escape,
-            Qt.Key.Key_F11,
-        }:
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in {Qt.Key.Key_Escape, Qt.Key.Key_F11}:
             self.toggle_fullscreen()
             return
 
         super().keyPressEvent(event)
 
-    def mouseDoubleClickEvent(
-        self,
-        event,
-    ) -> None:
+    def mouseDoubleClickEvent(self, event) -> None:
         self.toggle_fullscreen()
         super().mouseDoubleClickEvent(event)
 

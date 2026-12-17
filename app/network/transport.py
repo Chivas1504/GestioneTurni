@@ -3,6 +3,7 @@
 Reads complete JSON objects across TCP fragments, including the original app's
 messages without a final newline. New messages end in a newline for clarity.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,7 +14,9 @@ MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 
 
 def send_json(connection: socket.socket, payload: dict[str, Any]) -> None:
-    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     if len(raw) + 1 > MAX_MESSAGE_BYTES:
         raise ValueError("Messaggio di rete troppo grande.")
     connection.sendall(raw + b"\n")

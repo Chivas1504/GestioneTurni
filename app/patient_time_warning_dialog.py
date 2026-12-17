@@ -2,13 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QKeyEvent
-from PySide6.QtWidgets import (
-    QDialog,
-    QFrame,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-)
+from PySide6.QtWidgets import QDialog, QFrame, QLabel, QPushButton, QVBoxLayout
 
 from app.resources import app_icon
 
@@ -16,13 +10,7 @@ from app.resources import app_icon
 class PatientTimeWarningDialog(QDialog):
     """Avviso visivo a schermo intero per tempo paziente superato."""
 
-    def __init__(
-        self,
-        ticket: str,
-        elapsed_text: str,
-        threshold_minutes: int,
-        parent=None,
-    ) -> None:
+    def __init__(self, ticket: str, elapsed_text: str, threshold_minutes: int, parent=None) -> None:
         super().__init__(parent)
 
         self._allow_close = False
@@ -65,10 +53,7 @@ class PatientTimeWarningDialog(QDialog):
         elapsed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         card_layout.addWidget(elapsed_label)
 
-        message = QLabel(
-            f"È stata superata la soglia impostata di "
-            f"{threshold_minutes} min."
-        )
+        message = QLabel(f"È stata superata la soglia impostata di {threshold_minutes} min.")
         message.setObjectName("warningMessage")
         message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         message.setWordWrap(True)

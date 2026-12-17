@@ -37,48 +37,29 @@ class AccountStore:
                 for account in self._accounts.values()
                 if not bool(account.get("deleted", False))
             ]
-        return sorted(
-            result,
-            key=lambda item: str(item.get("doctor_name", "")).casefold(),
-        )
+        return sorted(result, key=lambda item: str(item.get("doctor_name", "")).casefold())
 
     def export_records(self) -> list[dict[str, Any]]:
         with self._lock:
-            return [
-                dict(account)
-                for account in self._accounts.values()
-            ]
+            return [dict(account) for account in self._accounts.values()]
 
     def get(self, doctor_id: str) -> dict[str, Any] | None:
         with self._lock:
-            account = self._accounts.get(
-                str(doctor_id).strip()
-            )
+            account = self._accounts.get(str(doctor_id).strip())
             if not account or bool(account.get("deleted", False)):
                 return None
             return dict(account)
 
-    def get_record(
-        self,
-        doctor_id: str,
-    ) -> dict[str, Any] | None:
+    def get_record(self, doctor_id: str) -> dict[str, Any] | None:
         """Restituisce anche gli eventuali tombstone di account eliminati."""
         with self._lock:
-            account = self._accounts.get(
-                str(doctor_id).strip()
-            )
+            account = self._accounts.get(str(doctor_id).strip())
             return dict(account) if account else None
 
-    def create(
-        self,
-        doctor_name: str,
-        password: str,
-    ) -> dict[str, Any]:
+    def create(self, doctor_name: str, password: str) -> dict[str, Any]:
         clean_name = str(doctor_name).strip()
         if not clean_name:
-            raise ValueError(
-                "Inserisci il nome del medico o dello studio."
-            )
+            raise ValueError("Inserisci il nome del medico o dello studio.")
 
         record = {
             "doctor_id": str(uuid.uuid4()),
@@ -91,9 +72,7 @@ class AccountStore:
             "updated_at": time.time(),
             "deleted": False,
         }
-        record.update(
-            create_password_record(password)
-        )
+        record.update(create_password_record(password))
 
         with self._lock:
             self._accounts[record["doctor_id"]] = record
@@ -101,31 +80,18 @@ class AccountStore:
 
         return dict(record)
 
-    def verify(
-        self,
-        doctor_id: str,
-        password: str,
-    ) -> dict[str, Any] | None:
+    def verify(self, doctor_id: str, password: str) -> dict[str, Any] | None:
         account = self.get(doctor_id)
-        if (
-            account is None
-            or not verify_password(password, account)
-        ):
+        if account is None or not verify_password(password, account):
             return None
         return account
 
-    def delete(
-        self,
-        doctor_id: str,
-        password: str,
-    ) -> dict[str, Any]:
+    def delete(self, doctor_id: str, password: str) -> dict[str, Any]:
         clean_id = str(doctor_id).strip()
         account = self.get(clean_id)
 
         if account is None:
-            raise ValueError(
-                "Account non trovato o già eliminato."
-            )
+            raise ValueError("Account non trovato o già eliminato.")
 
         if not verify_password(password, account):
             raise ValueError("Password non corretta.")
@@ -135,11 +101,7 @@ class AccountStore:
         # offline ripristini accidentalmente l'account quando si ricollega.
         # Nome, password e tutte le altre informazioni dell'account vengono
         # invece rimosse definitivamente.
-        tombstone = {
-            "doctor_id": clean_id,
-            "deleted": True,
-            "updated_at": time.time(),
-        }
+        tombstone = {"doctor_id": clean_id, "deleted": True, "updated_at": time.time()}
 
         with self._lock:
             self._accounts[clean_id] = tombstone
@@ -148,11 +110,7 @@ class AccountStore:
         self._purge_local_profile_data(clean_id)
         return dict(tombstone)
 
-    def update_account(
-        self,
-        doctor_id: str,
-        values: dict[str, Any],
-    ) -> dict[str, Any] | None:
+    def update_account(self, doctor_id: str, values: dict[str, Any]) -> dict[str, Any] | None:
         clean_id = str(doctor_id).strip()
 
         with self._lock:
@@ -163,54 +121,29 @@ class AccountStore:
             updated = dict(current)
 
             if "doctor_name" in values:
-                name = str(
-                    values.get("doctor_name", "")
-                ).strip()
+                name = str(values.get("doctor_name", "")).strip()
                 if name:
                     updated["doctor_name"] = name
 
             if "queue_prefix" in values:
-                updated["queue_prefix"] = self._clean_prefix(
-                    values.get("queue_prefix", "")
-                )
+                updated["queue_prefix"] = self._clean_prefix(values.get("queue_prefix", ""))
 
             if "queue_mode" in values:
-                updated["queue_mode"] = self._clean_queue_mode(
-                    values.get("queue_mode", "number")
-                )
+                updated["queue_mode"] = self._clean_queue_mode(values.get("queue_mode", "number"))
 
-            for key in (
-                "patient_time_warning_enabled",
-                "patient_time_warning_sound_enabled",
-            ):
+            for key in ("patient_time_warning_enabled", "patient_time_warning_sound_enabled"):
                 if key in values:
-                    updated[key] = bool(
-                        values.get(key)
-                    )
+                    updated[key] = bool(values.get(key))
 
             if "patient_time_warning_minutes" in values:
                 try:
-                    updated[
-                        "patient_time_warning_minutes"
-                    ] = max(
-                        1,
-                        min(
-                            int(
-                                values[
-                                    "patient_time_warning_minutes"
-                                ]
-                            ),
-                            240,
-                        ),
+                    updated["patient_time_warning_minutes"] = max(
+                        1, min(int(values["patient_time_warning_minutes"]), 240)
                     )
                 except (TypeError, ValueError):
                     pass
 
-            for key in (
-                "password_salt",
-                "password_hash",
-                "password_iterations",
-            ):
+            for key in ("password_salt", "password_hash", "password_iterations"):
                 if key in values:
                     updated[key] = values[key]
 
@@ -220,12 +153,7 @@ class AccountStore:
 
             return dict(updated)
 
-    def merge_records(
-        self,
-        records: object,
-        *,
-        authoritative: bool = False,
-    ) -> None:
+    def merge_records(self, records: object, *, authoritative: bool = False) -> None:
         if not isinstance(records, list):
             return
 
@@ -236,75 +164,37 @@ class AccountStore:
                 if not isinstance(raw, dict):
                     continue
 
-                doctor_id = str(
-                    raw.get("doctor_id", "")
-                ).strip()
-                doctor_name = str(
-                    raw.get("doctor_name", "")
-                ).strip()
-                is_deleted = bool(
-                    raw.get("deleted", False)
-                )
+                doctor_id = str(raw.get("doctor_id", "")).strip()
+                doctor_name = str(raw.get("doctor_name", "")).strip()
+                is_deleted = bool(raw.get("deleted", False))
 
-                if (
-                    not doctor_id
-                    or (
-                        not doctor_name
-                        and not is_deleted
-                    )
-                ):
+                if not doctor_id or (not doctor_name and not is_deleted):
                     continue
 
                 try:
-                    incoming_ts = float(
-                        raw.get("updated_at", 0.0)
-                        or 0.0
-                    )
+                    incoming_ts = float(raw.get("updated_at", 0.0) or 0.0)
                 except (TypeError, ValueError):
                     incoming_ts = 0.0
 
                 current = self._accounts.get(doctor_id)
 
                 try:
-                    current_ts = (
-                        float(
-                            current.get(
-                                "updated_at",
-                                0.0,
-                            )
-                            or 0.0
-                        )
-                        if current
-                        else -1.0
-                    )
+                    current_ts = float(current.get("updated_at", 0.0) or 0.0) if current else -1.0
                 except (TypeError, ValueError):
                     current_ts = -1.0
 
                 # Un tombstone locale non deve mai essere "resuscitato"
                 # da un client rimasto offline con una vecchia copia.
-                if (
-                    current is not None
-                    and bool(current.get("deleted", False))
-                    and not is_deleted
-                ):
+                if current is not None and bool(current.get("deleted", False)) and not is_deleted:
                     continue
 
-                if (
-                    not authoritative
-                    and current is not None
-                    and incoming_ts < current_ts
-                ):
+                if not authoritative and current is not None and incoming_ts < current_ts:
                     continue
 
                 incoming = dict(raw)
                 if not is_deleted:
-                    incoming["queue_mode"] = (
-                        self._clean_queue_mode(
-                            incoming.get(
-                                "queue_mode",
-                                "number",
-                            )
-                        )
+                    incoming["queue_mode"] = self._clean_queue_mode(
+                        incoming.get("queue_mode", "number")
                     )
 
                 if incoming == current:
@@ -313,36 +203,23 @@ class AccountStore:
                 changed = True
 
                 if is_deleted:
-                    self._purge_local_profile_data(
-                        doctor_id
-                    )
+                    self._purge_local_profile_data(doctor_id)
 
             if changed:
                 self._save_unlocked()
 
     @staticmethod
-    def _purge_local_profile_data(
-        doctor_id: str,
-    ) -> None:
+    def _purge_local_profile_data(doctor_id: str) -> None:
         """Rimuove dal PC tutti i dati persistenti associati all'account."""
         try:
-            from app.history_storage import (
-                clear_history_for_doctor,
-            )
+            from app.history_storage import clear_history_for_doctor
+
             clear_history_for_doctor(doctor_id)
-        except (
-            OSError,
-            TimeoutError,
-            ValueError,
-        ):
+        except (OSError, TimeoutError, ValueError):
             pass
 
         try:
-            from app.paths import (
-                get_config_file,
-                get_turns_file,
-                get_turns_lock_file,
-            )
+            from app.paths import get_config_file, get_turns_file, get_turns_lock_file
 
             paths = (
                 get_config_file(doctor_id),
@@ -360,16 +237,10 @@ class AccountStore:
             pass
 
     @staticmethod
-    def _public(
-        account: dict[str, Any],
-    ) -> dict[str, Any]:
+    def _public(account: dict[str, Any]) -> dict[str, Any]:
         return {
-            "doctor_id": str(
-                account.get("doctor_id", "")
-            ),
-            "doctor_name": str(
-                account.get("doctor_name", "")
-            ).strip(),
+            "doctor_id": str(account.get("doctor_id", "")),
+            "doctor_name": str(account.get("doctor_name", "")).strip(),
         }
 
     @staticmethod
@@ -377,67 +248,30 @@ class AccountStore:
         text = str(value or "").strip().upper()
         if not text:
             return ""
-        return (
-            text[0]
-            if "A" <= text[0] <= "Z"
-            else ""
-        )
+        return text[0] if "A" <= text[0] <= "Z" else ""
 
     @staticmethod
     def _clean_queue_mode(value: object) -> str:
-        return (
-            "surname"
-            if str(value or "").strip().lower()
-            == "surname"
-            else "number"
-        )
+        return "surname" if str(value or "").strip().lower() == "surname" else "number"
 
     def _load(self) -> None:
-        ACCOUNTS_FILE.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        ACCOUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
         try:
-            data = json.loads(
-                ACCOUNTS_FILE.read_text(
-                    encoding="utf-8"
-                )
-            )
-        except (
-            OSError,
-            ValueError,
-            json.JSONDecodeError,
-        ):
+            data = json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
             data = {}
 
         if isinstance(data, dict):
             self._accounts = {
-                str(key): dict(value)
-                for key, value in data.items()
-                if isinstance(value, dict)
+                str(key): dict(value) for key, value in data.items() if isinstance(value, dict)
             }
 
     def _save_unlocked(self) -> None:
-        ACCOUNTS_FILE.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        ACCOUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-        temp = ACCOUNTS_FILE.with_name(
-            f"accounts_{os.getpid()}.tmp"
-        )
+        temp = ACCOUNTS_FILE.with_name(f"accounts_{os.getpid()}.tmp")
 
-        temp.write_text(
-            json.dumps(
-                self._accounts,
-                ensure_ascii=False,
-                indent=4,
-            ),
-            encoding="utf-8",
-        )
+        temp.write_text(json.dumps(self._accounts, ensure_ascii=False, indent=4), encoding="utf-8")
 
-        os.replace(
-            temp,
-            ACCOUNTS_FILE,
-        )
+        os.replace(temp, ACCOUNTS_FILE)
