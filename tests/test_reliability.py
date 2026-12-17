@@ -206,12 +206,43 @@ class PersistenceTests(unittest.TestCase):
     def test_failed_replace_preserves_saved_data(self):
         storage.save_turns({self.profile: 42})
         with (
-            patch.object(storage.os, "replace", side_effect=PermissionError("locked")),
-            patch.object(storage, "FILE_OPERATION_ATTEMPTS", 1),
+            patch.object(Path, "replace", side_effect=PermissionError("locked")),
+            patch("app.file_io.REPLACE_ATTEMPTS", 1),
             self.assertRaises(OSError),
         ):
             storage.save_turns({self.profile: 43})
         self.assertEqual(storage.load_turns(), {self.profile: 42})
+
+
+class FileIoTests(unittest.TestCase):
+    def test_lock_is_exclusive_and_stale_lock_expires(self):
+        from app import file_io
+
+        with tempfile.TemporaryDirectory() as home:
+            lock = Path(home) / "prova.lock"
+            with (
+                file_io.file_lock(lock, "di prova"),
+                patch.object(file_io, "LOCK_TIMEOUT_SECONDS", 0.2),
+                self.assertRaises(TimeoutError),
+                file_io.file_lock(lock, "di prova"),
+            ):
+                pass
+            self.assertFalse(lock.exists(), "il lock va rimosso all'uscita")
+            lock.write_text("pid=morto")  # lock lasciato da un crash
+            old = time.time() - 60
+            os.utime(lock, (old, old))
+            with file_io.file_lock(lock, "di prova"):
+                self.assertTrue(lock.exists())
+
+    def test_atomic_write_leaves_no_temporary_files(self):
+        from app.file_io import read_json_with_retries, write_json_atomic
+
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home) / "sotto" / "dati.json"
+            write_json_atomic(target, {"a": 1})
+            write_json_atomic(target, {"a": 2})
+            self.assertEqual(read_json_with_retries(target), {"a": 2})
+            self.assertEqual([f.name for f in target.parent.iterdir()], ["dati.json"])
 
 
 class NetworkTests(unittest.TestCase):
@@ -549,7 +580,7 @@ class ControllerTests(unittest.TestCase):
 
         with (
             patch.object(Path, "replace", autospec=True, side_effect=replace_with_transient_lock),
-            patch("app.config.time.sleep"),
+            patch("app.file_io.time.sleep"),
         ):
             controller.set_queue_active(True)
         self.assertGreaterEqual(len(attempts), 2)
