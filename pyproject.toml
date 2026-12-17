@@ -2,7 +2,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-extend-exclude = ["android-tv", "packaging", "build", "dist", "Installer", "data"]
+extend-exclude = ["android-tv", "packaging", "build", "dist", "Installer"]
 
 [tool.ruff.format]
 # Unisce le istruzioni spezzate su più righe quando stanno in una riga sola.
