@@ -16,22 +16,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from app.auth import (
-    create_password_record,
-    validate_new_password,
-    verify_password,
-)
+from app.auth import create_password_record, validate_new_password, verify_password
 from app.resources import app_icon
 
 
 class LoginDialog(QDialog):
-    def __init__(
-        self,
-        *,
-        doctor_name: str,
-        config: dict[str, Any],
-        parent=None,
-    ) -> None:
+    def __init__(self, *, doctor_name: str, config: dict[str, Any], parent=None) -> None:
         super().__init__(parent)
 
         self.config = config
@@ -92,23 +82,14 @@ class LoginDialog(QDialog):
 
         self.password_input.clear()
         self.password_input.setFocus()
-        QMessageBox.warning(
-            self,
-            "Password errata",
-            "La password inserita non è corretta.",
-        )
+        QMessageBox.warning(self, "Password errata", "La password inserita non è corretta.")
 
     def _apply_style(self) -> None:
         _apply_common_style(self)
 
 
 class SetPasswordDialog(QDialog):
-    def __init__(
-        self,
-        *,
-        doctor_name: str,
-        parent=None,
-    ) -> None:
+    def __init__(self, *, doctor_name: str, parent=None) -> None:
         super().__init__(parent)
 
         self.password_record: dict[str, object] | None = None
@@ -122,9 +103,7 @@ class SetPasswordDialog(QDialog):
         title.setObjectName("passwordTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        description = QLabel(
-            f"Imposta la password personale per {doctor_name or 'questo medico'}."
-        )
+        description = QLabel(f"Imposta la password personale per {doctor_name or 'questo medico'}.")
         description.setObjectName("passwordDescription")
         description.setAlignment(Qt.AlignmentFlag.AlignCenter)
         description.setWordWrap(True)
@@ -181,11 +160,7 @@ class SetPasswordDialog(QDialog):
             return
 
         if password != confirmation:
-            QMessageBox.warning(
-                self,
-                "Password diverse",
-                "Le due password non coincidono.",
-            )
+            QMessageBox.warning(self, "Password diverse", "Le due password non coincidono.")
             self.confirm_password_input.clear()
             self.confirm_password_input.setFocus()
             return
@@ -198,12 +173,7 @@ class SetPasswordDialog(QDialog):
 
 
 class ChangePasswordDialog(QDialog):
-    def __init__(
-        self,
-        *,
-        current_config: dict[str, Any],
-        parent=None,
-    ) -> None:
+    def __init__(self, *, current_config: dict[str, Any], parent=None) -> None:
         super().__init__(parent)
 
         self.current_config = current_config
@@ -270,11 +240,7 @@ class ChangePasswordDialog(QDialog):
         confirmation = self.confirm_password_input.text()
 
         if not verify_password(current_password, self.current_config):
-            QMessageBox.warning(
-                self,
-                "Password errata",
-                "La password attuale non è corretta.",
-            )
+            QMessageBox.warning(self, "Password errata", "La password attuale non è corretta.")
             self.current_password_input.clear()
             self.current_password_input.setFocus()
             return
@@ -287,9 +253,7 @@ class ChangePasswordDialog(QDialog):
 
         if new_password != confirmation:
             QMessageBox.warning(
-                self,
-                "Password diverse",
-                "La nuova password e la conferma non coincidono.",
+                self, "Password diverse", "La nuova password e la conferma non coincidono."
             )
             self.confirm_password_input.clear()
             self.confirm_password_input.setFocus()

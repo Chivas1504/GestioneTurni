@@ -29,17 +29,11 @@ CURRENT_VERSION = APP_VERSION
 GITHUB_OWNER = "Chivas1504"
 GITHUB_REPO = "GestioneTurni"
 
-LATEST_RELEASE_API = (
-    f"https://api.github.com/repos/"
-    f"{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
-)
+LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
 
 USER_AGENT = f"GestioneTurni/{CURRENT_VERSION}"
 
-INSTALLER_PATTERN = re.compile(
-    r"^Setup_GestioneTurni_v(\d+(?:\.\d+)*)\.exe$",
-    re.IGNORECASE,
-)
+INSTALLER_PATTERN = re.compile(r"^Setup_GestioneTurni_v(\d+(?:\.\d+)*)\.exe$", re.IGNORECASE)
 
 
 def version_tuple(version: str) -> tuple[int, ...]:
@@ -84,7 +78,6 @@ def verify_installer(path: Path, expected_size: int, digest: str) -> None:
 
 
 class UpdateChecker(QObject):
-
     update_available = Signal(object)
     no_update = Signal()
     check_failed = Signal(str)
@@ -110,9 +103,7 @@ class UpdateChecker(QObject):
         GitHub. Non modifica il sistema di download/installazione.
         """
         if sys.platform != "win32":
-            raise RuntimeError(
-                "Fallback PowerShell disponibile solo su Windows."
-            )
+            raise RuntimeError("Fallback PowerShell disponibile solo su Windows.")
 
         powershell_script = (
             "[Console]::OutputEncoding = "
@@ -127,11 +118,7 @@ class UpdateChecker(QObject):
             "$result | ConvertTo-Json -Depth 20 -Compress"
         )
 
-        creation_flags = getattr(
-            subprocess,
-            "CREATE_NO_WINDOW",
-            0,
-        )
+        creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
         result = subprocess.run(
             [
@@ -163,27 +150,17 @@ class UpdateChecker(QObject):
         output = result.stdout.strip().lstrip("\ufeff")
 
         if not output:
-            raise RuntimeError(
-                "PowerShell non ha restituito dati da GitHub."
-            )
+            raise RuntimeError("PowerShell non ha restituito dati da GitHub.")
 
         return json.loads(output)
 
     def _process_release_data(self, data, show_no_update=False):
-        tag = str(
-            data.get("tag_name", "")
-        ).strip()
+        tag = str(data.get("tag_name", "")).strip()
 
         if not tag:
-            raise ValueError(
-                "La release GitHub non contiene "
-                "un numero di versione valido."
-            )
+            raise ValueError("La release GitHub non contiene un numero di versione valido.")
 
-        if not is_newer_version(
-            tag,
-            CURRENT_VERSION,
-        ):
+        if not is_newer_version(tag, CURRENT_VERSION):
             if show_no_update:
                 self.no_update.emit()
 
@@ -192,31 +169,18 @@ class UpdateChecker(QObject):
         installer = None
 
         for asset in data.get("assets", []):
-
             if not isinstance(asset, dict):
                 continue
 
-            name = str(
-                asset.get("name", "")
-            )
+            name = str(asset.get("name", ""))
 
-            download_url = str(
-                asset.get(
-                    "browser_download_url",
-                    "",
-                )
-            )
+            download_url = str(asset.get("browser_download_url", ""))
 
-            if (
-                INSTALLER_PATTERN.match(name)
-                and download_url
-            ):
+            if INSTALLER_PATTERN.match(name) and download_url:
                 installer = {
                     "name": name,
                     "url": download_url,
-                    "size": int(
-                        asset.get("size", 0) or 0
-                    ),
+                    "size": int(asset.get("size", 0) or 0),
                     "digest": str(asset.get("digest") or ""),
                 }
 
@@ -233,20 +197,14 @@ class UpdateChecker(QObject):
         release = {
             "version": tag.lstrip("vV"),
             "tag": tag,
-            "name": str(
-                data.get("name") or tag
-            ),
-            "notes": str(
-                data.get("body") or ""
-            ).strip(),
+            "name": str(data.get("name") or tag),
+            "notes": str(data.get("body") or "").strip(),
             "installer": installer,
         }
 
         self.release = release
 
-        self.update_available.emit(
-            release
-        )
+        self.update_available.emit(release)
 
     def check_async(self, show_no_update=False):
 
@@ -255,20 +213,12 @@ class UpdateChecker(QObject):
             try:
                 request = urllib.request.Request(
                     LATEST_RELEASE_API,
-                    headers={
-                        "Accept": "application/vnd.github+json",
-                        "User-Agent": USER_AGENT,
-                    },
+                    headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
                 )
 
                 try:
-                    with urllib.request.urlopen(
-                        request,
-                        timeout=10,
-                    ) as response:
-                        data = json.loads(
-                            response.read().decode("utf-8")
-                        )
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        data = json.loads(response.read().decode("utf-8"))
 
                 except urllib.error.URLError as urllib_error:
                     # Se Python/urllib non riesce a raggiungere GitHub,
@@ -281,11 +231,7 @@ class UpdateChecker(QObject):
                         data = self._fetch_latest_release_with_powershell()
 
                     except Exception as powershell_error:
-                        urllib_reason = getattr(
-                            urllib_error,
-                            "reason",
-                            urllib_error,
-                        )
+                        urllib_reason = getattr(urllib_error, "reason", urllib_error)
 
                         raise RuntimeError(
                             "Impossibile contattare il server "
@@ -294,48 +240,26 @@ class UpdateChecker(QObject):
                             f"Metodo alternativo: {powershell_error}"
                         ) from powershell_error
 
-                self._process_release_data(
-                    data,
-                    show_no_update=show_no_update,
-                )
+                self._process_release_data(data, show_no_update=show_no_update)
 
             except urllib.error.HTTPError as error:
-
                 if error.code == 404:
-                    self.check_failed.emit(
-                        "Non è stata ancora pubblicata "
-                        "nessuna GitHub Release."
-                    )
+                    self.check_failed.emit("Non è stata ancora pubblicata nessuna GitHub Release.")
 
                 else:
-                    self.check_failed.emit(
-                        f"Errore GitHub HTTP "
-                        f"{error.code}."
-                    )
+                    self.check_failed.emit(f"Errore GitHub HTTP {error.code}.")
 
             except urllib.error.URLError as error:
-                reason = getattr(
-                    error,
-                    "reason",
-                    error,
-                )
+                reason = getattr(error, "reason", error)
 
                 self.check_failed.emit(
-                    "Impossibile contattare il server "
-                    "degli aggiornamenti.\n\n"
-                    f"Dettaglio: {reason}"
+                    f"Impossibile contattare il server degli aggiornamenti.\n\nDettaglio: {reason}"
                 )
 
             except Exception as error:
+                self.check_failed.emit(str(error))
 
-                self.check_failed.emit(
-                    str(error)
-                )
-
-        threading.Thread(
-            target=worker,
-            daemon=True,
-        ).start()
+        threading.Thread(target=worker, daemon=True).start()
 
     # =====================================================
     # DOWNLOAD INSTALLER
@@ -346,17 +270,13 @@ class UpdateChecker(QObject):
         release = release or self.release
 
         if not isinstance(release, dict):
-            self.download_failed.emit(
-                "Informazioni aggiornamento non disponibili."
-            )
+            self.download_failed.emit("Informazioni aggiornamento non disponibili.")
             return
 
         installer = release.get("installer")
 
         if not installer:
-            self.download_failed.emit(
-                "Installer non disponibile."
-            )
+            self.download_failed.emit("Installer non disponibile.")
             return
 
         url = installer["url"]
@@ -366,183 +286,97 @@ class UpdateChecker(QObject):
 
             max_attempts = 3
 
-            retryable_http_codes = {
-                502,
-                503,
-                504,
-            }
+            retryable_http_codes = {502, 503, 504}
 
             last_error = None
 
-            for attempt in range(
-                1,
-                max_attempts + 1,
-            ):
-
+            for attempt in range(1, max_attempts + 1):
                 update_dir = None
 
                 try:
-                    update_dir = Path(
-                        tempfile.mkdtemp(
-                            prefix="GestioneTurni_Update_"
-                        )
-                    )
+                    update_dir = Path(tempfile.mkdtemp(prefix="GestioneTurni_Update_"))
 
-                    destination = (
-                        update_dir
-                        / filename
-                    )
+                    destination = update_dir / filename
 
                     request = urllib.request.Request(
                         url,
-                        headers={
-                            "User-Agent": USER_AGENT,
-                            "Accept": "application/octet-stream",
-                        },
+                        headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
                     )
 
-                    with urllib.request.urlopen(
-                        request,
-                        timeout=120,
-                    ) as response:
-
-                        total = int(
-                            response.headers.get(
-                                "Content-Length",
-                                0,
-                            )
-                            or 0
-                        )
+                    with urllib.request.urlopen(request, timeout=120) as response:
+                        total = int(response.headers.get("Content-Length", 0) or 0)
 
                         downloaded = 0
 
-                        with destination.open(
-                            "wb"
-                        ) as file:
-
+                        with destination.open("wb") as file:
                             while True:
-
-                                chunk = response.read(
-                                    256 * 1024
-                                )
+                                chunk = response.read(256 * 1024)
 
                                 if not chunk:
                                     break
 
                                 file.write(chunk)
 
-                                downloaded += len(
-                                    chunk
-                                )
+                                downloaded += len(chunk)
 
                                 if total > 0:
-                                    percent = int(
-                                        downloaded
-                                        * 100
-                                        / total
-                                    )
+                                    percent = int(downloaded * 100 / total)
 
-                                    self.download_progress.emit(
-                                        min(
-                                            percent,
-                                            99,
-                                        )
-                                    )
+                                    self.download_progress.emit(min(percent, 99))
 
                             file.flush()
-                            os.fsync(
-                                file.fileno()
-                            )
+                            os.fsync(file.fileno())
 
-                    if (
-                        total > 0
-                        and downloaded < total
-                    ):
+                    if total > 0 and downloaded < total:
                         raise IOError(
-                            "Download incompleto: "
-                            f"{downloaded} byte "
-                            f"ricevuti su "
-                            f"{total} previsti."
+                            f"Download incompleto: {downloaded} byte ricevuti su {total} previsti."
                         )
 
                     if not destination.exists():
-                        raise FileNotFoundError(
-                            "Installer scaricato "
-                            "non trovato."
-                        )
+                        raise FileNotFoundError("Installer scaricato non trovato.")
 
-                    if (
-                        destination.stat().st_size
-                        <= 0
-                    ):
-                        raise IOError(
-                            "L'installer scaricato "
-                            "è vuoto."
-                        )
+                    if destination.stat().st_size <= 0:
+                        raise IOError("L'installer scaricato è vuoto.")
 
-                    verify_installer(destination, int(installer.get("size", 0) or 0),
-                                     str(installer.get("digest") or ""))
-
-                    self.download_progress.emit(
-                        100
+                    verify_installer(
+                        destination,
+                        int(installer.get("size", 0) or 0),
+                        str(installer.get("digest") or ""),
                     )
 
-                    self.installer_ready.emit(
-                        str(destination)
-                    )
+                    self.download_progress.emit(100)
+
+                    self.installer_ready.emit(str(destination))
 
                     return
 
                 except urllib.error.HTTPError as error:
-
                     last_error = error
 
                     if update_dir is not None:
-                        shutil.rmtree(
-                            update_dir,
-                            ignore_errors=True,
-                        )
+                        shutil.rmtree(update_dir, ignore_errors=True)
 
-                    if (
-                        error.code
-                        not in retryable_http_codes
-                    ):
+                    if error.code not in retryable_http_codes:
                         break
 
-                except (
-                    urllib.error.URLError,
-                    TimeoutError,
-                ) as error:
-
+                except (urllib.error.URLError, TimeoutError) as error:
                     last_error = error
 
                     if update_dir is not None:
-                        shutil.rmtree(
-                            update_dir,
-                            ignore_errors=True,
-                        )
+                        shutil.rmtree(update_dir, ignore_errors=True)
 
                 except Exception as error:
-
                     last_error = error
 
                     if update_dir is not None:
-                        shutil.rmtree(
-                            update_dir,
-                            ignore_errors=True,
-                        )
+                        shutil.rmtree(update_dir, ignore_errors=True)
 
                     break
 
                 if attempt < max_attempts:
-                    time.sleep(
-                        3 * attempt
-                    )
+                    time.sleep(3 * attempt)
 
-            if isinstance(
-                last_error,
-                urllib.error.HTTPError,
-            ):
+            if isinstance(last_error, urllib.error.HTTPError):
                 self.download_failed.emit(
                     (
                         "GitHub non ha risposto "
@@ -564,91 +398,51 @@ class UpdateChecker(QObject):
                     )
                 )
 
-        threading.Thread(
-            target=worker,
-            daemon=True,
-        ).start()
+        threading.Thread(target=worker, daemon=True).start()
 
 
 class UpdateManager(QObject):
+    def __init__(self, parent_window):
+        super().__init__(parent_window)
 
-    def __init__(
-        self,
-        parent_window,
-    ):
-        super().__init__(
-            parent_window
-        )
+        self.parent_window = parent_window
 
-        self.parent_window = (
-            parent_window
-        )
-
-        self.checker = UpdateChecker(
-            self
-        )
+        self.checker = UpdateChecker(self)
 
         self.automatic_check = True
         self.download_message = None
 
-        self.checker.update_available.connect(
-            self.on_update_available
-        )
+        self.checker.update_available.connect(self.on_update_available)
 
-        self.checker.no_update.connect(
-            self.on_no_update
-        )
+        self.checker.no_update.connect(self.on_no_update)
 
-        self.checker.check_failed.connect(
-            self.on_check_failed
-        )
+        self.checker.check_failed.connect(self.on_check_failed)
 
-        self.checker.download_progress.connect(
-            self.on_download_progress
-        )
+        self.checker.download_progress.connect(self.on_download_progress)
 
-        self.checker.installer_ready.connect(
-            self.on_installer_ready
-        )
+        self.checker.installer_ready.connect(self.on_installer_ready)
 
-        self.checker.download_failed.connect(
-            self.on_download_failed
-        )
+        self.checker.download_failed.connect(self.on_download_failed)
 
     # =====================================================
     # CONTROLLO
     # =====================================================
 
-    def check_for_updates(
-        self,
-        manual=False,
-    ):
+    def check_for_updates(self, manual=False):
 
-        self.automatic_check = (
-            not manual
-        )
+        self.automatic_check = not manual
 
-        self.checker.check_async(
-            show_no_update=manual
-        )
+        self.checker.check_async(show_no_update=manual)
 
     # =====================================================
     # UPDATE TROVATO
     # =====================================================
 
-    def on_update_available(
-        self,
-        release,
-    ):
+    def on_update_available(self, release):
 
-        version = release[
-            "version"
-        ]
+        version = release["version"]
 
-        notes = release.get(
-            "notes",
-            "",
-        )
+        notes = release.get("notes", "")
 
         message = (
             f"È disponibile una nuova "
@@ -660,61 +454,35 @@ class UpdateManager(QObject):
         )
 
         if notes:
-
             if len(notes) > 600:
-                notes = (
-                    notes[:600]
-                    + "..."
-                )
+                notes = notes[:600] + "..."
 
-            message += (
-                "\n\nNovità:\n"
-                + notes
-            )
+            message += "\n\nNovità:\n" + notes
 
-        message += (
-            "\n\nVuoi aggiornare adesso?"
-        )
+        message += "\n\nVuoi aggiornare adesso?"
 
         answer = QMessageBox.question(
             self.parent_window,
             "Aggiornamento disponibile",
             message,
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.Yes,
         )
 
-        if (
-            answer
-            != QMessageBox.StandardButton.Yes
-        ):
+        if answer != QMessageBox.StandardButton.Yes:
             return
 
-        self.download_message = (
-            QMessageBox(
-                self.parent_window
-            )
-        )
+        self.download_message = QMessageBox(self.parent_window)
 
-        self.download_message.setWindowTitle(
-            "Aggiornamento"
-        )
+        self.download_message.setWindowTitle("Aggiornamento")
 
-        self.download_message.setText(
-            "Download aggiornamento "
-            "in corso..."
-        )
+        self.download_message.setText("Download aggiornamento in corso...")
 
-        self.download_message.setStandardButtons(
-            QMessageBox.StandardButton.NoButton
-        )
+        self.download_message.setStandardButtons(QMessageBox.StandardButton.NoButton)
 
         self.download_message.show()
 
-        self.checker.download_async(
-            release
-        )
+        self.checker.download_async(release)
 
     # =====================================================
     # NESSUN UPDATE
@@ -725,113 +493,71 @@ class UpdateManager(QObject):
         QMessageBox.information(
             self.parent_window,
             "Aggiornamenti",
-            (
-                f"Gestione Turni "
-                f"{CURRENT_VERSION} "
-                f"è già aggiornato."
-            ),
+            (f"Gestione Turni {CURRENT_VERSION} è già aggiornato."),
         )
 
     # =====================================================
     # ERRORE CONTROLLO
     # =====================================================
 
-    def on_check_failed(
-        self,
-        message,
-    ):
+    def on_check_failed(self, message):
 
         if self.automatic_check:
             return
 
-        QMessageBox.warning(
-            self.parent_window,
-            "Controllo aggiornamenti",
-            message,
-        )
+        QMessageBox.warning(self.parent_window, "Controllo aggiornamenti", message)
 
     # =====================================================
     # PROGRESSO DOWNLOAD
     # =====================================================
 
-    def on_download_progress(
-        self,
-        percent,
-    ):
+    def on_download_progress(self, percent):
 
         if self.download_message:
-            self.download_message.setText(
-                f"Download aggiornamento "
-                f"in corso... {percent}%"
-            )
+            self.download_message.setText(f"Download aggiornamento in corso... {percent}%")
 
     # =====================================================
     # INSTALLER PRONTO
     # =====================================================
 
-    def on_installer_ready(
-        self,
-        installer_path,
-    ):
+    def on_installer_ready(self, installer_path):
 
         if self.download_message:
             self.download_message.close()
             self.download_message.deleteLater()
             self.download_message = None
 
-        installer = Path(
-            installer_path
-        )
+        installer = Path(installer_path)
 
         if not installer.exists():
-            QMessageBox.warning(
-                self.parent_window,
-                "Aggiornamento",
-                "Installer non trovato.",
-            )
+            QMessageBox.warning(self.parent_window, "Aggiornamento", "Installer non trovato.")
             return
 
         try:
-
             if sys.platform == "win32":
-                os.startfile(
-                    str(installer)
-                )
+                os.startfile(str(installer))
 
             else:
-                subprocess.Popen(
-                    [str(installer)]
-                )
+                subprocess.Popen([str(installer)])
 
         except Exception as error:
-
             QMessageBox.critical(
                 self.parent_window,
                 "Aggiornamento",
-                (
-                    "Impossibile avviare "
-                    "l'installer:\n\n"
-                    f"{error}"
-                ),
+                (f"Impossibile avviare l'installer:\n\n{error}"),
             )
 
             return
 
         QApplication.closeAllWindows()
 
-        QTimer.singleShot(
-            100,
-            QApplication.quit,
-        )
+        QTimer.singleShot(100, QApplication.quit)
 
     # =====================================================
     # DOWNLOAD FALLITO
     # =====================================================
 
-    def on_download_failed(
-        self,
-        message,
-    ):
+    def on_download_failed(self, message):
 
         if self.download_message:
             self.download_message.close()
@@ -841,9 +567,5 @@ class UpdateManager(QObject):
         QMessageBox.warning(
             self.parent_window,
             "Aggiornamento",
-            (
-                "Impossibile scaricare "
-                "l'aggiornamento.\n\n"
-                f"{message}"
-            ),
+            (f"Impossibile scaricare l'aggiornamento.\n\n{message}"),
         )

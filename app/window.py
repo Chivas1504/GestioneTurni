@@ -48,45 +48,20 @@ class _PageContainer(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(
-        self,
-        controller: AppController,
-    ) -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
 
         self.controller = controller
 
-        local_state = (
-            self.controller.get_local_state()
-        )
+        local_state = self.controller.get_local_state()
 
-        self.doctor_id = str(
-            local_state.get(
-                "doctor_id",
-                "",
-            )
-        )
+        self.doctor_id = str(local_state.get("doctor_id", ""))
 
-        self.doctor_name = str(
-            local_state.get(
-                "doctor_name",
-                "",
-            )
-        ).strip()
+        self.doctor_name = str(local_state.get("doctor_name", "")).strip()
 
-        self.queue_active = bool(
-            local_state.get(
-                "queue_active",
-                False,
-            )
-        )
+        self.queue_active = bool(local_state.get("queue_active", False))
 
-        current_number = self._safe_number(
-            local_state.get(
-                "number",
-                0,
-            )
-        )
+        current_number = self._safe_number(local_state.get("number", 0))
         self.queue_mode = (
             "surname"
             if str(local_state.get("queue_mode", "number")).strip().lower() == "surname"
@@ -96,12 +71,8 @@ class MainWindow(QMainWindow):
             str(local_state.get("current_surname", "")).strip().split()
         )[:60]
 
-        self.current_network_role = (
-            "Inizializzazione"
-        )
-        self.current_sync_status = (
-            "Sincronizzazione in corso"
-        )
+        self.current_network_role = "Inizializzazione"
+        self.current_sync_status = "Sincronizzazione in corso"
         self.current_server_address = ""
         self.current_network_status = ""
         self._tv_url = ""
@@ -114,47 +85,28 @@ class MainWindow(QMainWindow):
         self._patient_warning_acknowledged_key = None
         self._patient_warning_sound_key = None
 
-        self.setWindowTitle(
-            f"{APP_NAME} {APP_VERSION} - {self.doctor_name}"
-        )
+        self.setWindowTitle(f"{APP_NAME} {APP_VERSION} - {self.doctor_name}")
         self.setWindowIcon(app_icon())
 
-        self.setMinimumSize(
-            780,
-            580,
-        )
-        self.resize(
-            1100,
-            800,
-        )
+        self.setMinimumSize(780, 580)
+        self.resize(1100, 800)
 
         central_widget = QWidget()
-        central_widget.setObjectName(
-            "centralWidget"
-        )
-        self.setCentralWidget(
-            central_widget
-        )
+        central_widget.setObjectName("centralWidget")
+        self.setCentralWidget(central_widget)
 
         self._build_header()
-        self._build_doctor_card(
-            current_number
-        )
+        self._build_doctor_card(current_number)
         self._build_patient_timer()
         self._build_queue_controls()
         self._build_action_controls()
         self._build_network_area()
         self._build_settings_button()
         self._build_shortcuts()
-        self._build_layout(
-            central_widget
-        )
+        self._build_layout(central_widget)
         self._apply_responsive_layout(self.height())
 
-        self.setStyleSheet(
-            APP_STYLE
-            + self._additional_style()
-        )
+        self.setStyleSheet(APP_STYLE + self._additional_style())
 
         self.update_queue_ui()
         self._update_network_summary()
@@ -166,10 +118,7 @@ class MainWindow(QMainWindow):
         self.subtitle_label = QLabel("Chiamate e tempi di visita")
         self.subtitle_label.setObjectName("subtitleLabel")
 
-    def _build_doctor_card(
-        self,
-        current_number: int,
-    ) -> None:
+    def _build_doctor_card(self, current_number: int) -> None:
         self.doctor_card = StudioCard(
             self.doctor_name,
             current_number,
@@ -178,25 +127,15 @@ class MainWindow(QMainWindow):
             current_surname=self.current_surname,
         )
 
-        self.doctor_card.number_changed.connect(
-            self.controller.set_number
-        )
-        self.doctor_card.surname_changed.connect(
-            self.controller.set_surname
-        )
-        self.doctor_card.recall_requested.connect(
-            self.controller.recall_current
-        )
+        self.doctor_card.number_changed.connect(self.controller.set_number)
+        self.doctor_card.surname_changed.connect(self.controller.set_surname)
+        self.doctor_card.recall_requested.connect(self.controller.recall_current)
         self.doctor_card.set_recall_enabled(self.queue_active)
 
     def _build_patient_timer(self) -> None:
         self.patient_timer_label = QLabel()
-        self.patient_timer_label.setObjectName(
-            "patientTimerLabel"
-        )
-        self.patient_timer_label.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
+        self.patient_timer_label.setObjectName("patientTimerLabel")
+        self.patient_timer_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.patient_timer_label.setFixedHeight(34)
 
         self.patient_pause_button = QPushButton("Pausa timer")
@@ -204,9 +143,7 @@ class MainWindow(QMainWindow):
         self.patient_pause_button.setFixedHeight(34)
         self.patient_pause_button.setFixedWidth(150)
         self.patient_pause_button.setEnabled(False)
-        self.patient_pause_button.clicked.connect(
-            self.controller.toggle_patient_timer_pause
-        )
+        self.patient_pause_button.clicked.connect(self.controller.toggle_patient_timer_pause)
 
         self.patient_timer_layout = QHBoxLayout()
         self.patient_timer_layout.setContentsMargins(0, 0, 0, 0)
@@ -216,9 +153,7 @@ class MainWindow(QMainWindow):
 
         self.patient_timer = QTimer(self)
         self.patient_timer.setInterval(1000)
-        self.patient_timer.timeout.connect(
-            self.update_patient_timer
-        )
+        self.patient_timer.timeout.connect(self.update_patient_timer)
         self.patient_timer.start()
         self.update_patient_timer()
 
@@ -227,18 +162,14 @@ class MainWindow(QMainWindow):
 
         if not timer_state.get("active", False):
             self._reset_patient_warning_state()
-            self.patient_timer_label.setText(
-                "Tempo paziente: —"
-            )
+            self.patient_timer_label.setText("Tempo paziente: —")
             self.patient_timer_label.setProperty("active", False)
             self.patient_timer_label.setProperty("warning", False)
             self.patient_pause_button.setEnabled(False)
             self.patient_pause_button.setText("Pausa timer")
             self.patient_pause_button.setProperty("paused", False)
             self._refresh_widget_style(self.patient_pause_button)
-            self._refresh_widget_style(
-                self.patient_timer_label
-            )
+            self._refresh_widget_style(self.patient_timer_label)
             return
 
         try:
@@ -267,21 +198,13 @@ class MainWindow(QMainWindow):
             self._patient_warning_acknowledged_key = None
             self._patient_warning_sound_key = None
 
-        warning_enabled = bool(
-            self.controller.config.get("patient_time_warning_enabled", False)
-        )
+        warning_enabled = bool(self.controller.config.get("patient_time_warning_enabled", False))
         try:
-            warning_minutes = int(
-                self.controller.config.get("patient_time_warning_minutes", 15)
-            )
+            warning_minutes = int(self.controller.config.get("patient_time_warning_minutes", 15))
         except (TypeError, ValueError):
             warning_minutes = 15
         warning_minutes = max(1, min(warning_minutes, 240))
-        warning_active = (
-            warning_enabled
-            and not paused
-            and elapsed >= warning_minutes * 60
-        )
+        warning_active = warning_enabled and not paused and elapsed >= warning_minutes * 60
 
         if paused:
             self._close_patient_warning_dialog()
@@ -294,9 +217,7 @@ class MainWindow(QMainWindow):
                 self._play_patient_warning_alarm()
                 self._patient_warning_sound_key = warning_key
             self.patient_timer_label.setText(
-                f"⚠ Tempo paziente {ticket}: "
-                f"{elapsed_text} · "
-                f"Soglia {warning_minutes} min superata"
+                f"⚠ Tempo paziente {ticket}: {elapsed_text} · Soglia {warning_minutes} min superata"
             )
             self._show_patient_time_warning(
                 warning_key=warning_key,
@@ -306,22 +227,15 @@ class MainWindow(QMainWindow):
             )
         else:
             suffix = " · IN PAUSA" if paused else ""
-            self.patient_timer_label.setText(
-                f"Tempo paziente {ticket}: "
-                f"{elapsed_text}{suffix}"
-            )
+            self.patient_timer_label.setText(f"Tempo paziente {ticket}: {elapsed_text}{suffix}")
 
         self.patient_pause_button.setEnabled(True)
-        self.patient_pause_button.setText(
-            "Riprendi timer" if paused else "Pausa timer"
-        )
+        self.patient_pause_button.setText("Riprendi timer" if paused else "Pausa timer")
         self.patient_pause_button.setProperty("paused", paused)
         self._refresh_widget_style(self.patient_pause_button)
         self.patient_timer_label.setProperty("active", True)
         self.patient_timer_label.setProperty("warning", warning_active)
-        self._refresh_widget_style(
-            self.patient_timer_label
-        )
+        self._refresh_widget_style(self.patient_timer_label)
 
     def _play_patient_warning_alarm(self) -> None:
         """Riproduce un allarme ben udibile senza bloccare l'interfaccia."""
@@ -342,18 +256,10 @@ class MainWindow(QMainWindow):
                     QApplication.beep()
                     time.sleep(0.20)
 
-        threading.Thread(
-            target=_worker,
-            name="patient-warning-alarm",
-            daemon=True,
-        ).start()
+        threading.Thread(target=_worker, name="patient-warning-alarm", daemon=True).start()
 
     def _show_patient_time_warning(
-        self,
-        warning_key: str,
-        ticket: str,
-        elapsed_text: str,
-        warning_minutes: int,
+        self, warning_key: str, ticket: str, elapsed_text: str, warning_minutes: int
     ) -> None:
         if self._patient_warning_acknowledged_key == warning_key:
             return
@@ -362,22 +268,16 @@ class MainWindow(QMainWindow):
             return
 
         dialog = PatientTimeWarningDialog(
-            ticket=ticket,
-            elapsed_text=elapsed_text,
-            threshold_minutes=warning_minutes,
-            parent=self,
+            ticket=ticket, elapsed_text=elapsed_text, threshold_minutes=warning_minutes, parent=self
         )
         self._patient_warning_dialog = dialog
         dialog.finished.connect(
-            lambda _result, key=warning_key, dlg=dialog:
-                self._on_patient_warning_finished(key, dlg)
+            lambda _result, key=warning_key, dlg=dialog: self._on_patient_warning_finished(key, dlg)
         )
         dialog.show_warning()
 
     def _on_patient_warning_finished(
-        self,
-        warning_key: str,
-        dialog: PatientTimeWarningDialog,
+        self, warning_key: str, dialog: PatientTimeWarningDialog
     ) -> None:
         if self._patient_warning_dialog is dialog:
             self._patient_warning_dialog = None
@@ -400,159 +300,70 @@ class MainWindow(QMainWindow):
 
     def _build_queue_controls(self) -> None:
         self.queue_status_label = QLabel()
-        self.queue_status_label.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-        self.queue_status_label.setFixedHeight(
-            24
-        )
+        self.queue_status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.queue_status_label.setFixedHeight(24)
 
         self.queue_button = QPushButton()
-        self.queue_button.setFixedHeight(
-            56
-        )
-        self.queue_button.clicked.connect(
-            self.controller.toggle_queue
-        )
+        self.queue_button.setFixedHeight(56)
+        self.queue_button.clicked.connect(self.controller.toggle_queue)
 
     def _build_action_controls(self) -> None:
-        self.display_button = QPushButton(
-            "Display sala d'attesa"
-        )
-        self.display_button.setObjectName(
-            "displayCompactButton"
-        )
-        self.display_button.setFixedHeight(
-            46
-        )
-        self.display_button.clicked.connect(
-            self.controller.open_display
-        )
+        self.display_button = QPushButton("Display sala d'attesa")
+        self.display_button.setObjectName("displayCompactButton")
+        self.display_button.setFixedHeight(46)
+        self.display_button.clicked.connect(self.controller.open_display)
 
-        self.dashboard_button = QPushButton(
-            "Statistiche"
-        )
-        self.dashboard_button.setObjectName(
-            "dashboardCompactButton"
-        )
-        self.dashboard_button.setFixedHeight(
-            46
-        )
-        self.dashboard_button.clicked.connect(
-            lambda: self.controller.open_dashboard(
-                self
-            )
-        )
+        self.dashboard_button = QPushButton("Statistiche")
+        self.dashboard_button.setObjectName("dashboardCompactButton")
+        self.dashboard_button.setFixedHeight(46)
+        self.dashboard_button.clicked.connect(lambda: self.controller.open_dashboard(self))
 
-        self.history_button = QPushButton(
-            "Storico visite"
-        )
-        self.history_button.setObjectName(
-            "historyCompactButton"
-        )
-        self.history_button.setFixedHeight(
-            46
-        )
-        self.history_button.clicked.connect(
-            lambda: self.controller.open_history(
-                self
-            )
-        )
+        self.history_button = QPushButton("Storico visite")
+        self.history_button.setObjectName("historyCompactButton")
+        self.history_button.setFixedHeight(46)
+        self.history_button.clicked.connect(lambda: self.controller.open_history(self))
 
-        self.secondary_buttons_layout = (
-            QHBoxLayout()
-        )
-        self.secondary_buttons_layout.setSpacing(
-            12
-        )
+        self.secondary_buttons_layout = QHBoxLayout()
+        self.secondary_buttons_layout.setSpacing(12)
 
-        self.secondary_buttons_layout.addWidget(
-            self.dashboard_button,
-            stretch=1,
-        )
-        self.secondary_buttons_layout.addWidget(
-            self.history_button,
-            stretch=1,
-        )
+        self.secondary_buttons_layout.addWidget(self.dashboard_button, stretch=1)
+        self.secondary_buttons_layout.addWidget(self.history_button, stretch=1)
 
     def _build_network_area(self) -> None:
         self.network_separator = QFrame()
-        self.network_separator.setObjectName(
-            "networkSeparator"
-        )
-        self.network_separator.setFrameShape(
-            QFrame.Shape.HLine
-        )
+        self.network_separator.setObjectName("networkSeparator")
+        self.network_separator.setFrameShape(QFrame.Shape.HLine)
 
         self.network_summary_label = QLabel()
-        self.network_summary_label.setObjectName(
-            "networkSummary"
-        )
-        self.network_summary_label.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-        self.network_summary_label.setFixedHeight(
-            26
-        )
+        self.network_summary_label.setObjectName("networkSummary")
+        self.network_summary_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.network_summary_label.setFixedHeight(26)
 
     def _build_settings_button(self) -> None:
-        self.settings_button = QPushButton(
-            "Impostazioni"
-        )
-        self.settings_button.setObjectName(
-            "settingsButton"
-        )
+        self.settings_button = QPushButton("Impostazioni")
+        self.settings_button.setObjectName("settingsButton")
         self.settings_button.setFixedHeight(46)
-        self.settings_button.clicked.connect(
-            lambda: self.controller.open_settings(self)
-        )
+        self.settings_button.clicked.connect(lambda: self.controller.open_settings(self))
 
-        self.about_button = QPushButton(
-            "Informazioni"
-        )
-        self.about_button.setObjectName(
-            "aboutButton"
-        )
+        self.about_button = QPushButton("Informazioni")
+        self.about_button.setObjectName("aboutButton")
         self.about_button.setFixedHeight(46)
-        self.about_button.clicked.connect(
-            self.open_about
-        )
+        self.about_button.clicked.connect(self.open_about)
 
         self.bottom_buttons_layout = QHBoxLayout()
         self.bottom_buttons_layout.setSpacing(12)
-        self.bottom_buttons_layout.addWidget(
-            self.settings_button,
-            stretch=2,
-        )
-        self.bottom_buttons_layout.addWidget(
-            self.about_button,
-            stretch=1,
-        )
+        self.bottom_buttons_layout.addWidget(self.settings_button, stretch=2)
+        self.bottom_buttons_layout.addWidget(self.about_button, stretch=1)
 
     def _build_shortcuts(self) -> None:
-        self.dashboard_shortcut = QShortcut(
-            QKeySequence("Ctrl+D"),
-            self,
-        )
-        self.dashboard_shortcut.activated.connect(
-            lambda: self.controller.open_dashboard(self)
-        )
+        self.dashboard_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
+        self.dashboard_shortcut.activated.connect(lambda: self.controller.open_dashboard(self))
 
-        self.history_shortcut = QShortcut(
-            QKeySequence("Ctrl+H"),
-            self,
-        )
-        self.history_shortcut.activated.connect(
-            lambda: self.controller.open_history(self)
-        )
+        self.history_shortcut = QShortcut(QKeySequence("Ctrl+H"), self)
+        self.history_shortcut.activated.connect(lambda: self.controller.open_history(self))
 
-        self.settings_shortcut = QShortcut(
-            QKeySequence("Ctrl+S"),
-            self,
-        )
-        self.settings_shortcut.activated.connect(
-            lambda: self.controller.open_settings(self)
-        )
+        self.settings_shortcut = QShortcut(QKeySequence("Ctrl+S"), self)
+        self.settings_shortcut.activated.connect(lambda: self.controller.open_settings(self))
 
         # Tasti rapidi per chiamare senza mouse, attivi solo nella pagina Ambulatorio.
         self.next_shortcut = QShortcut(QKeySequence("F9"), self)
@@ -643,13 +454,18 @@ class MainWindow(QMainWindow):
         self.mode_group = QButtonGroup(self)
         self.mode_number_button = QPushButton("Numero")
         self.mode_surname_button = QPushButton("Cognome")
-        for button, mode in ((self.mode_number_button, "number"), (self.mode_surname_button, "surname")):
+        for button, mode in (
+            (self.mode_number_button, "number"),
+            (self.mode_surname_button, "surname"),
+        ):
             button.setObjectName("modeButton")
             button.setCheckable(True)
             button.setFixedHeight(36)
             self.mode_group.addButton(button)
             button.setChecked(self.queue_mode == mode)
-            button.clicked.connect(lambda checked=False, value=mode: self.controller.set_queue_mode(value))
+            button.clicked.connect(
+                lambda checked=False, value=mode: self.controller.set_queue_mode(value)
+            )
             mode_row.addWidget(button)
         mode_row.addSpacing(12)
         mode_row.addWidget(QLabel("Lettera"))
@@ -658,13 +474,18 @@ class MainWindow(QMainWindow):
         self.queue_prefix_combo.addItem("Nessuna", "")
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             self.queue_prefix_combo.addItem(letter, letter)
-        self.queue_prefix_combo.setCurrentIndex(max(0, self.queue_prefix_combo.findData(self.controller.queue_prefix)))
+        self.queue_prefix_combo.setCurrentIndex(
+            max(0, self.queue_prefix_combo.findData(self.controller.queue_prefix))
+        )
         self.queue_prefix_combo.setEnabled(self.queue_mode == "number")
         self.queue_prefix_combo.setMinimumHeight(36)
         self.queue_prefix_combo.setFixedWidth(110)
-        self.queue_prefix_combo.setToolTip("Lettera prima del numero chiamato. Nessuna mostra solo il numero.")
+        self.queue_prefix_combo.setToolTip(
+            "Lettera prima del numero chiamato. Nessuna mostra solo il numero."
+        )
         self.queue_prefix_combo.currentIndexChanged.connect(
-            lambda: self.controller.set_queue_prefix(self.queue_prefix_combo.currentData()))
+            lambda: self.controller.set_queue_prefix(self.queue_prefix_combo.currentData())
+        )
         mode_row.addWidget(self.queue_prefix_combo)
         mode_row.addStretch()
         self.main_layout.addLayout(mode_row)
@@ -705,7 +526,9 @@ class MainWindow(QMainWindow):
         self.copy_tv_button.clicked.connect(self._copy_tv_address)
         tv_row.addWidget(self.copy_tv_button)
         self.main_layout.addWidget(tv_panel)
-        self.network_summary_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.network_summary_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.main_layout.addWidget(self.network_summary_label)
         self.main_layout.addStretch()
         scroll.setWidget(workspace)
@@ -715,13 +538,19 @@ class MainWindow(QMainWindow):
         self.current_page = "home"
         root.addWidget(self.page_stack, 1)
         self._update_navigation()
-        self.patient_timer_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.patient_timer_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.queue_button.setFixedWidth(144)
         self.queue_status_label.setMinimumWidth(104)
 
     def _update_navigation(self) -> None:
-        for name, button in (("home", self.home_button), ("dashboard", self.dashboard_button),
-                             ("history", self.history_button), ("settings", self.settings_button)):
+        for name, button in (
+            ("home", self.home_button),
+            ("dashboard", self.dashboard_button),
+            ("history", self.history_button),
+            ("settings", self.settings_button),
+        ):
             button.setProperty("selected", name == self.current_page)
             self._refresh_widget_style(button)
 
@@ -729,15 +558,22 @@ class MainWindow(QMainWindow):
         if name not in self.pages:
             if name == "dashboard":
                 from app.dashboard_dialog import DashboardDialog
+
                 page = DashboardDialog(controller=self.controller, parent=self)
                 self.controller.dashboard_window = page
             elif name == "history":
                 from app.history_dialog import HistoryDialog
-                page = HistoryDialog(doctor_id=self.doctor_id, doctor_name=self.controller.doctor_name, parent=self)
+
+                page = HistoryDialog(
+                    doctor_id=self.doctor_id, doctor_name=self.controller.doctor_name, parent=self
+                )
                 self.controller.history_window = page
             elif name == "settings":
                 from app.settings_dialog import SettingsDialog
-                page = SettingsDialog(self.controller.config, self.controller.delete_current_account, self)
+
+                page = SettingsDialog(
+                    self.controller.config, self.controller.delete_current_account, self
+                )
                 page.accepted.connect(lambda: self._settings_saved(page))
             else:
                 return
@@ -795,16 +631,25 @@ class MainWindow(QMainWindow):
         compact = height < 740
         self.doctor_card.set_compact_mode(compact)
         self.sidebar.setFixedWidth(204)
-        self.main_layout.setContentsMargins(22 if compact else 32, 18 if compact else 28,
-                                           22 if compact else 32, 14 if compact else 22)
+        self.main_layout.setContentsMargins(
+            22 if compact else 32,
+            18 if compact else 28,
+            22 if compact else 32,
+            14 if compact else 22,
+        )
         self.main_layout.setSpacing(12 if compact else 16)
         self.title_label.setStyleSheet("font-size:24px;" if compact else "")
         self.patient_timer_label.setFixedHeight(30)
         self.patient_pause_button.setFixedSize(132, 36)
         self.queue_status_label.setFixedHeight(28)
         self.queue_button.setFixedHeight(42)
-        for button in (self.display_button, self.dashboard_button, self.history_button,
-                       self.settings_button, self.about_button):
+        for button in (
+            self.display_button,
+            self.dashboard_button,
+            self.history_button,
+            self.settings_button,
+            self.about_button,
+        ):
             button.setFixedHeight(42)
         self.network_summary_label.setFixedHeight(24)
 
@@ -814,72 +659,34 @@ class MainWindow(QMainWindow):
             self._apply_responsive_layout(event.size().height())
 
     def _connect_controller(self) -> None:
-        self.controller.state_changed.connect(
-            self.on_shared_state_changed
-        )
+        self.controller.state_changed.connect(self.on_shared_state_changed)
 
-        self.controller.network_role_changed.connect(
-            self.update_network_role
-        )
+        self.controller.network_role_changed.connect(self.update_network_role)
 
-        self.controller.network_status_changed.connect(
-            self.update_network_status
-        )
+        self.controller.network_status_changed.connect(self.update_network_status)
 
-        self.controller.sync_status_changed.connect(
-            self.update_sync_status
-        )
+        self.controller.sync_status_changed.connect(self.update_sync_status)
 
-        self.controller.server_address_changed.connect(
-            self.update_server_address
-        )
+        self.controller.server_address_changed.connect(self.update_server_address)
 
-        self.controller.patient_timer_changed.connect(
-            self.update_patient_timer
-        )
+        self.controller.patient_timer_changed.connect(self.update_patient_timer)
 
-    def on_shared_state_changed(
-        self,
-        complete_state: object,
-    ) -> None:
-        if not isinstance(
-            complete_state,
-            dict,
-        ):
+    def on_shared_state_changed(self, complete_state: object) -> None:
+        if not isinstance(complete_state, dict):
             return
 
-        local_state: Any = (
-            complete_state.get(
-                self.doctor_id
-            )
-        )
+        local_state: Any = complete_state.get(self.doctor_id)
 
-        if not isinstance(
-            local_state,
-            dict,
-        ):
+        if not isinstance(local_state, dict):
             return
 
-        doctor_name = str(
-            local_state.get(
-                "doctor_name",
-                self.doctor_name,
-            )
-        ).strip()
+        doctor_name = str(local_state.get("doctor_name", self.doctor_name)).strip()
 
-        number = self._safe_number(
-            local_state.get(
-                "number",
-                self.doctor_card.number,
-            )
+        number = self._safe_number(local_state.get("number", self.doctor_card.number))
+
+        queue_prefix = (
+            str(local_state.get("queue_prefix", self.controller.queue_prefix)).strip().upper()
         )
-
-        queue_prefix = str(
-            local_state.get(
-                "queue_prefix",
-                self.controller.queue_prefix,
-            )
-        ).strip().upper()
 
         queue_mode = (
             "surname"
@@ -890,27 +697,20 @@ class MainWindow(QMainWindow):
             str(local_state.get("current_surname", self.current_surname)).strip().split()
         )[:60]
 
-        queue_active = bool(
-            local_state.get(
-                "queue_active",
-                self.queue_active,
-            )
-        )
+        queue_active = bool(local_state.get("queue_active", self.queue_active))
 
         if doctor_name:
             self.doctor_name = doctor_name
-            self.setWindowTitle(
-                f"{APP_NAME} {APP_VERSION} - {doctor_name}"
-            )
-            self.doctor_card.set_studio_name(
-                doctor_name
-            )
+            self.setWindowTitle(f"{APP_NAME} {APP_VERSION} - {doctor_name}")
+            self.doctor_card.set_studio_name(doctor_name)
 
         self.queue_mode = queue_mode
         self.mode_number_button.setChecked(queue_mode == "number")
         self.mode_surname_button.setChecked(queue_mode == "surname")
         self.queue_prefix_combo.blockSignals(True)
-        self.queue_prefix_combo.setCurrentIndex(max(0, self.queue_prefix_combo.findData(queue_prefix)))
+        self.queue_prefix_combo.setCurrentIndex(
+            max(0, self.queue_prefix_combo.findData(queue_prefix))
+        )
         self.queue_prefix_combo.blockSignals(False)
         self.queue_prefix_combo.setEnabled(queue_mode == "number")
         self.current_surname = current_surname
@@ -919,9 +719,7 @@ class MainWindow(QMainWindow):
         self.doctor_card.set_surname(current_surname)
 
         if number != self.doctor_card.number:
-            self.doctor_card.set_number(
-                number
-            )
+            self.doctor_card.set_number(number)
 
         if queue_active != self.queue_active:
             self.queue_active = queue_active
@@ -930,54 +728,29 @@ class MainWindow(QMainWindow):
     def update_queue_ui(self) -> None:
         self.doctor_card.set_recall_enabled(self.queue_active)
         if self.queue_active:
-            self.queue_status_label.setText(
-                "● Coda attiva"
-            )
-            self.queue_status_label.setObjectName(
-                "queueStatusActive"
-            )
+            self.queue_status_label.setText("● Coda attiva")
+            self.queue_status_label.setObjectName("queueStatusActive")
 
-            self.queue_button.setText(
-                "Termina coda"
-            )
-            self.queue_button.setObjectName(
-                "queueStopButton"
-            )
+            self.queue_button.setText("Termina coda")
+            self.queue_button.setObjectName("queueStopButton")
 
         else:
-            self.queue_status_label.setText(
-                "● Coda non attiva"
-            )
-            self.queue_status_label.setObjectName(
-                "queueStatusInactive"
-            )
+            self.queue_status_label.setText("● Coda non attiva")
+            self.queue_status_label.setObjectName("queueStatusInactive")
 
-            self.queue_button.setText(
-                "Inizia coda"
-            )
-            self.queue_button.setObjectName(
-                "queueStartButton"
-            )
+            self.queue_button.setText("Inizia coda")
+            self.queue_button.setObjectName("queueStartButton")
 
-        self._refresh_widget_style(
-            self.queue_status_label
-        )
-        self._refresh_widget_style(
-            self.queue_button
-        )
+        self._refresh_widget_style(self.queue_status_label)
+        self._refresh_widget_style(self.queue_button)
 
-    def update_network_role(
-        self,
-        role: str,
-    ) -> None:
+    def update_network_role(self, role: str) -> None:
         if role == "server":
             self.current_network_role = "Server"
         elif role == "client":
             self.current_network_role = "Client"
         else:
-            self.current_network_role = (
-                "Inizializzazione"
-            )
+            self.current_network_role = "Inizializzazione"
 
         self._update_network_summary()
 
@@ -985,10 +758,7 @@ class MainWindow(QMainWindow):
         self.current_network_status = str(status).strip()
         self._update_network_summary()
 
-    def update_sync_status(
-        self,
-        status: str,
-    ) -> None:
+    def update_sync_status(self, status: str) -> None:
         clean_status = str(status).strip()
 
         if clean_status:
@@ -996,13 +766,8 @@ class MainWindow(QMainWindow):
 
         self._update_network_summary()
 
-    def update_server_address(
-        self,
-        server_address: str,
-    ) -> None:
-        self.current_server_address = str(
-            server_address
-        ).strip()
+    def update_server_address(self, server_address: str) -> None:
+        self.current_server_address = str(server_address).strip()
 
         self._update_network_summary()
 
@@ -1011,7 +776,9 @@ class MainWindow(QMainWindow):
         sync = self.current_sync_status.lower()
         if "errore" in sync:
             caption, state = "Verificare la sincronizzazione", "error"
-        elif any(word in status for word in ("non raggiungibile", "disconness", "tentativo", "passaggio")):
+        elif any(
+            word in status for word in ("non raggiungibile", "disconness", "tentativo", "passaggio")
+        ):
             caption, state = "Riconnessione alla rete dello studio…", "waiting"
         elif self.current_network_role in {"Server", "Client"}:
             caption, state = "Rete dello studio collegata", "online"
@@ -1019,49 +786,46 @@ class MainWindow(QMainWindow):
             caption, state = "Ricerca dei computer dello studio…", "waiting"
         self.network_summary_label.setText(caption)
         self.network_summary_label.setProperty("connection", state)
-        details = " · ".join(filter(None, (self.current_network_role, self.current_sync_status,
-                                           self.current_network_status)))
+        details = " · ".join(
+            filter(
+                None,
+                (self.current_network_role, self.current_sync_status, self.current_network_status),
+            )
+        )
         self.network_summary_label.setToolTip(details)
         self._refresh_widget_style(self.network_summary_label)
-        self._tv_url = (f"http://{self.current_server_address}:{WEB_DISPLAY_PORT}"
-                        if self.current_server_address else "")
+        self._tv_url = (
+            f"http://{self.current_server_address}:{WEB_DISPLAY_PORT}"
+            if self.current_server_address
+            else ""
+        )
         if hasattr(self, "tv_address_label"):
             self.tv_address_label.setText(self._tv_url or "Indirizzo disponibile all'avvio")
             self.copy_tv_button.setEnabled(bool(self._tv_url))
 
     @staticmethod
-    def _simplify_sync_status(
-        status: str,
-    ) -> str:
+    def _simplify_sync_status(status: str) -> str:
         clean_status = str(status).strip()
         lowered = clean_status.lower()
 
         if (
             "completata" in lowered
             or "collegato" in lowered
-            or "gestito da questo computer"
-            in lowered
+            or "gestito da questo computer" in lowered
         ):
             return "Sincronizzato"
 
         return "Sincronizzazione in corso"
 
     @staticmethod
-    def _safe_number(
-        value: Any,
-    ) -> int:
+    def _safe_number(value: Any) -> int:
         try:
             return max(0, int(value))
-        except (
-            TypeError,
-            ValueError,
-        ):
+        except (TypeError, ValueError):
             return 0
 
     @staticmethod
-    def _refresh_widget_style(
-        widget: QWidget,
-    ) -> None:
+    def _refresh_widget_style(widget: QWidget) -> None:
         widget.style().unpolish(widget)
         widget.style().polish(widget)
         widget.update()
@@ -1070,9 +834,6 @@ class MainWindow(QMainWindow):
     def _additional_style() -> str:
         return ""
 
-    def closeEvent(
-        self,
-        event: QCloseEvent,
-    ) -> None:
+    def closeEvent(self, event: QCloseEvent) -> None:
         self.controller.close()
         event.accept()

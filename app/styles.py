@@ -1,4 +1,5 @@
 """Desktop theme for the clinical workspace."""
+
 APP_STYLE = """
 QMainWindow, QWidget#centralWidget, QScrollArea, QWidget#workspace { background: #f4f7f9; }
 QMessageBox, QInputDialog, QProgressDialog { background: #f4f7f9; color: #213547; }
@@ -69,7 +70,9 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 """
 
-DIALOG_STYLE = APP_STYLE + """
+DIALOG_STYLE = (
+    APP_STYLE
+    + """
 QDialog, QWidget#dashboardScrollContent, QWidget#dashboardFooter { background: #f4f7f9; }
 QDialog QLabel { color: #405a68; }
 QLabel#settingsTitle, QLabel#dashboardTitle, QLabel#historyTitle, QLabel#aboutTitle,
@@ -122,24 +125,39 @@ QPushButton#settingsDeleteAccountButton, QPushButton#historyDangerButton {
 QPushButton#settingsDeleteAccountButton:hover, QPushButton#historyDangerButton:hover { background: #f6e4e0; }
 QMessageBox QPushButton:default { background: #147d75; color: white; border-color: #147d75; }
 """
+)
 
 
 def apply_application_theme(app):
     """Use an explicit light palette even when Windows uses dark mode."""
     from PySide6.QtGui import QColor, QPalette
-    app.setStyle('Fusion')
+
+    app.setStyle("Fusion")
     palette = QPalette()
-    colors = {'Window':'#f4f7f9', 'WindowText':'#213547', 'Base':'#ffffff',
-              'AlternateBase':'#f4f7f9', 'Text':'#213547', 'Button':'#ffffff',
-              'ButtonText':'#304554', 'Highlight':'#d7eee8', 'HighlightedText':'#173d4c',
-              'ToolTipBase':'#ffffff', 'ToolTipText':'#213547', 'PlaceholderText':'#667d89',
-              'Link':'#147d75'}
+    colors = {
+        "Window": "#f4f7f9",
+        "WindowText": "#213547",
+        "Base": "#ffffff",
+        "AlternateBase": "#f4f7f9",
+        "Text": "#213547",
+        "Button": "#ffffff",
+        "ButtonText": "#304554",
+        "Highlight": "#d7eee8",
+        "HighlightedText": "#173d4c",
+        "ToolTipBase": "#ffffff",
+        "ToolTipText": "#213547",
+        "PlaceholderText": "#667d89",
+        "Link": "#147d75",
+    }
     for role, color in colors.items():
         palette.setColor(getattr(QPalette.ColorRole, role), QColor(color))
-    for role in ('WindowText','Text','ButtonText'):
-        palette.setColor(QPalette.ColorGroup.Disabled, getattr(QPalette.ColorRole,role), QColor('#748591'))
+    for role in ("WindowText", "Text", "ButtonText"):
+        palette.setColor(
+            QPalette.ColorGroup.Disabled, getattr(QPalette.ColorRole, role), QColor("#748591")
+        )
     app.setPalette(palette)
     app.setStyleSheet(DIALOG_STYLE)
+
 
 REFINEMENT_STYLE = """
 QPushButton#modeButton { background: #ffffff; color: #526e7a; border: 1px solid #d7e1e7; padding: 5px 12px; font-size: 13px; }

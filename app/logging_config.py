@@ -21,15 +21,10 @@ def configure_logging() -> None:
     if root_logger.handlers:
         return
 
-    formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-    )
+    formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 
     file_handler = RotatingFileHandler(
-        LOG_FILE,
-        maxBytes=1_000_000,
-        backupCount=3,
-        encoding="utf-8",
+        LOG_FILE, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
     )
     file_handler.setFormatter(formatter)
     root_logger.addHandler(file_handler)
@@ -42,8 +37,7 @@ def install_exception_hook() -> None:
             return
 
         logging.getLogger("unhandled").critical(
-            "Eccezione non gestita",
-            exc_info=(exc_type, exc_value, exc_traceback),
+            "Eccezione non gestita", exc_info=(exc_type, exc_value, exc_traceback)
         )
 
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
