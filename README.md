@@ -14,11 +14,12 @@ la TV della sala d'attesa (Android / Fire TV).
 | `scripts/` | Comandi per test e compilazione |
 | `android-tv/` | App TV, installer Fire TV per Windows e relativi test |
 | `docs/` | Guida TV e aggiornamenti; `docs/storico/` note delle versioni vecchie |
+| `pyproject.toml` | Impostazioni del controllo del codice (ruff) |
 | `Installer/` | Setup generati (non in git) |
 | `build/`, `dist/` | File temporanei di compilazione (non in git, si possono cancellare) |
-| `data/` | Dati di vecchie versioni, usati solo per la migrazione (non in git) |
 
-I dati reali dello studio non stanno qui ma in `%LOCALAPPDATA%\GestioneTurni`.
+I dati reali dello studio non stanno qui ma in `%USERPROFILE%\GestioneTurniData`
+(config, queue, history, logs, accounts.json).
 
 ## Comandi
 

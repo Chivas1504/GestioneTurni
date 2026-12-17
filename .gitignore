@@ -19,7 +19,6 @@ htmlcov/
 ~$*
 .DS_Store
 Thumbs.db
-data/
 *.csv
 Installer/
 android-tv/.gradle/

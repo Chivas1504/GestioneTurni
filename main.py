@@ -1,4 +1,3 @@
-import json
 import logging
 import sys
 
@@ -10,43 +9,13 @@ from app.config import load_config, save_config, set_active_profile
 from app.controller import AppController
 from app.logging_config import configure_logging, install_exception_hook
 from app.network import NetworkManager
-from app.paths import CONFIG_DIR, ensure_data_directories, migrate_legacy_data
+from app.paths import ensure_data_directories
 from app.resources import app_icon
 from app.storage import set_active_storage_profile
 from app.updater import UpdateManager
+from app.values import clean_queue_mode, clean_queue_prefix
 from app.version import APP_NAME, APP_VERSION
 from app.window import MainWindow
-
-
-def migrate_legacy_accounts(store: AccountStore) -> None:
-    for legacy_id in ("doctor1", "doctor2"):
-        path = CONFIG_DIR / f"config_{legacy_id}.json"
-        if not path.exists():
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError, json.JSONDecodeError):
-            continue
-        if not isinstance(data, dict) or not data.get("configured"):
-            continue
-        name = str(data.get("doctor_name", "")).strip()
-        if not name or not data.get("password_hash") or not data.get("password_salt"):
-            continue
-        record = {
-            "doctor_id": legacy_id,
-            "doctor_name": name,
-            "queue_prefix": str(data.get("queue_prefix", "")).strip().upper()[:1],
-            "password_salt": str(data.get("password_salt", "")),
-            "password_hash": str(data.get("password_hash", "")),
-            "password_iterations": int(data.get("password_iterations", 390000) or 390000),
-            "patient_time_warning_enabled": bool(data.get("patient_time_warning_enabled", False)),
-            "patient_time_warning_minutes": int(data.get("patient_time_warning_minutes", 15) or 15),
-            "patient_time_warning_sound_enabled": bool(
-                data.get("patient_time_warning_sound_enabled", False)
-            ),
-            "updated_at": 1.0,
-        }
-        store.import_record(record)
 
 
 def select_account(store: AccountStore) -> dict | None:
@@ -116,10 +85,10 @@ def prepare_account_config(account: dict) -> None:
             "configured": True,
             "doctor_id": doctor_id,
             "doctor_name": str(account.get("doctor_name", "")).strip(),
-            "queue_prefix": str(account.get("queue_prefix", config.get("queue_prefix", "")))
-            .strip()
-            .upper()[:1],
-            "queue_mode": str(account.get("queue_mode", config.get("queue_mode", "number"))),
+            "queue_prefix": clean_queue_prefix(
+                account.get("queue_prefix", config.get("queue_prefix", ""))
+            ),
+            "queue_mode": clean_queue_mode(account.get("queue_mode", config.get("queue_mode"))),
             "password_salt": str(account.get("password_salt", "")),
             "password_hash": str(account.get("password_hash", "")),
             "password_iterations": int(account.get("password_iterations", 390000) or 390000),
@@ -151,7 +120,6 @@ def main() -> None:
     configure_logging()
     install_exception_hook()
     logging.info("Avvio %s %s", APP_NAME, APP_VERSION)
-    migrate_legacy_data()
 
     app = QApplication(sys.argv)
     from app.styles import apply_application_theme
@@ -162,7 +130,6 @@ def main() -> None:
     app.setWindowIcon(app_icon())
 
     account_store = AccountStore()
-    migrate_legacy_accounts(account_store)
     account = select_account(account_store)
     if account is None:
         sys.exit(0)
