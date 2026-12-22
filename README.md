@@ -45,5 +45,12 @@ python -B android-tv\tests\verify_firetv_package.py
 - **TV:** cambiare solo `versionCode` (+1) e `versionName` in
   `android-tv/app/build.gradle.kts`. APK, ZIP, installer e app la leggono da lì.
 
+Nella release GitHub allegare:
+- `Setup_GestioneTurni_vX.Y.Z.exe` (aggiornamento dei PC);
+- `GestioneTurniTV-X.Y.Z.apk` se l'app TV è cambiata: la TV (dalla 1.1.4) lo trova da
+  Impostazioni > Controlla aggiornamenti tra le ultime 10 release, ne verifica SHA-256 e
+  chiede di confermare l'installazione sulla TV;
+- facoltativo `GestioneTurniTV_FireTV_X.Y.Z.zip` per l'installazione da PC via ADB.
+
 La chiave di firma della TV è in `android-tv/private-signing/` (non in git).
 **Non perderla:** senza di lei la TV non accetta aggiornamenti dell'app.

@@ -2,7 +2,15 @@ package it.gestioneturni.tv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -28,6 +36,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 
 public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -45,6 +54,8 @@ public class MainActivity extends Activity {
     private int generation;
     private String activeUrl = "", lastServer = "";
     private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final ExecutorService updates = Executors.newSingleThreadExecutor();
+    private BroadcastReceiver installStatus;
     private final Runnable monitor = () -> checkConnection();
     private final Runnable retry = () -> loadDisplay();
     private final Runnable loadTimeout = () -> {
@@ -64,6 +75,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        registerInstallStatus();
         preferences = getSharedPreferences("display", MODE_PRIVATE);
         primary = preferences.getString("primary", "");
         backup = preferences.getString("backup", "");
@@ -81,7 +93,7 @@ public class MainActivity extends Activity {
         statusBox.setCornerRadius(24);
         status.setBackground(statusBox);
         Button settings = cornerButton("Impostazioni");
-        settings.setOnClickListener(v -> showSettings());
+        settings.setOnClickListener(v -> options());
         audioOn = preferences.getBoolean("audio", true);
         audio = cornerButton(audioLabel());
         audio.setOnClickListener(v -> {
@@ -238,6 +250,8 @@ public class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (installStatus != null) unregisterReceiver(installStatus);
+        updates.shutdownNow();
         handler.removeCallbacksAndMessages(null);
         network.shutdownNow();
         if (web != null) web.destroy();
@@ -340,11 +354,101 @@ public class MainActivity extends Activity {
         }));
         dialog.show();
     }
+    // ===== Aggiornamenti (come sul PC: Impostazioni > Controlla aggiornamenti) =====
+
+    private void registerInstallStatus() {
+        installStatus = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                int result = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                if (result == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm != null) {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try { startActivity(confirm); }
+                        catch (RuntimeException error) { message("Aggiornamento", "La TV non ha aperto la conferma di installazione."); }
+                    }
+                } else if (result != PackageInstaller.STATUS_SUCCESS && result != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    String detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                    message("Aggiornamento non riuscito", "L'app non e' stata aggiornata." + (detail == null ? "" : "\n\n" + detail));
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(TvUpdater.ACTION_INSTALL_STATUS);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installStatus, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(installStatus, filter);
+    }
+
+    private void message(String title, String text) {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("OK", null).show();
+    }
+
+    private void checkUpdates() {
+        final String current = versionName();
+        final AlertDialog wait = new AlertDialog.Builder(this).setTitle("Aggiornamenti")
+            .setMessage("Controllo degli aggiornamenti in corso...").show();
+        updates.execute(() -> {
+            try {
+                UpdateRules.Asset found = TvUpdater.latest(current);
+                handler.post(() -> {
+                    wait.dismiss();
+                    if (found == null) { message("Aggiornamenti", "Gestione Turni TV e' gia' aggiornata (versione " + current + ")."); return; }
+                    if (isFinishing()) return;
+                    new AlertDialog.Builder(this).setTitle("Aggiornamento disponibile")
+                        .setMessage("E' disponibile la versione " + found.version + " (installata: " + current + ").\n\n"
+                            + "Dopo il download la TV chiedera' di confermare: premere Installa con il telecomando.")
+                        .setPositiveButton("Aggiorna", (d, w) -> downloadAndInstall(found))
+                        .setNegativeButton("Non ora", null).show();
+                });
+            } catch (Exception error) {
+                handler.post(() -> {
+                    wait.dismiss();
+                    message("Aggiornamenti", "Impossibile controllare gli aggiornamenti. Verificare che la TV sia collegata a Internet e riprovare.");
+                });
+            }
+        });
+    }
+
+    /** Android 8+: l'utente deve permettere a questa app di installare aggiornamenti (una volta sola). */
+    private boolean installAllowed() {
+        if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) return true;
+        new AlertDialog.Builder(this).setTitle("Permesso necessario")
+            .setMessage("Per aggiornarsi, Gestione Turni TV deve poter installare app.\n\n"
+                + "Impostazioni > La mia Fire TV > Opzioni sviluppatore > Installa app sconosciute > Gestione Turni TV: Attivo.\n\n"
+                + "Poi tornare qui e scegliere di nuovo Controlla aggiornamenti.")
+            .setPositiveButton("Apri impostazioni", (d, w) -> {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
+                catch (RuntimeException error) { message("Permesso necessario", "Aprire manualmente il percorso indicato nelle impostazioni della TV."); }
+            })
+            .setNegativeButton("Annulla", null).show();
+        return false;
+    }
+
+    private void downloadAndInstall(UpdateRules.Asset asset) {
+        if (!installAllowed()) return;
+        final AlertDialog progress = new AlertDialog.Builder(this).setTitle("Aggiornamento " + asset.version)
+            .setMessage("Download in corso... 0%").setCancelable(false).show();
+        updates.execute(() -> {
+            try {
+                File apk = TvUpdater.download(this, asset, percent ->
+                    handler.post(() -> progress.setMessage("Download in corso... " + percent + "%")));
+                TvUpdater.install(this, apk);
+                handler.post(progress::dismiss);
+            } catch (Exception error) {
+                handler.post(() -> {
+                    progress.dismiss();
+                    message("Aggiornamento non riuscito", "L'app non e' stata modificata. Riprovare piu' tardi.\n\n" + error.getMessage());
+                });
+            }
+        });
+    }
+
     private void options() {
         new AlertDialog.Builder(this).setTitle("Gestione Turni TV " + versionName())
-            .setItems(new String[]{"Collegamento automatico / indirizzi", "Ricarica display", "Esci"}, (dialog, which) -> {
-                if (which == 0) showSettings();
-                else if (which == 1) { failures = 0; loadDisplay(); }
+            .setItems(new String[]{"Controlla aggiornamenti", "Collegamento automatico / indirizzi", "Ricarica display", "Esci"}, (dialog, which) -> {
+                if (which == 0) checkUpdates();
+                else if (which == 1) showSettings();
+                else if (which == 2) { failures = 0; loadDisplay(); }
                 else finish();
             }).setNegativeButton("Torna al display", null).show();
     }

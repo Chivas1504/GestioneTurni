@@ -106,6 +106,11 @@ function Install-FireTvApp {
     if ($installed.Code -ne 0 -or $installed.Output -notmatch '(?m)^Success\s*$') {
         throw (Get-InstallExplanation $installed.Output)
     }
+    # Permette alla app di aggiornarsi da sola dal menu (Controlla aggiornamenti), senza ADB in futuro.
+    $permission = Invoke-Adb -Arguments @('-s', $Endpoint, 'shell', 'appops', 'set', 'it.gestioneturni.tv', 'REQUEST_INSTALL_PACKAGES', 'allow')
+    if ($permission.Code -ne 0) {
+        Write-Host 'Permesso di aggiornamento non impostato: la app lo chiedera al primo aggiornamento.' -ForegroundColor Yellow
+    }
     Write-Host "`n4/4 - Apertura della app sulla TV..." -ForegroundColor Cyan
     $launched = Invoke-Adb -Arguments @('-s', $Endpoint, 'shell', 'am', 'start', '-W', '-n', 'it.gestioneturni.tv/.MainActivity')
     if ($launched.Code -ne 0 -or $launched.Output -match '(?i)error:|exception|unable to resolve') {

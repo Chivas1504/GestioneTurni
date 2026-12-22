@@ -141,7 +141,7 @@ def build(java_home: Path, sdk: Path, cache: Path):
     run([javac, "--release", "17", "-encoding", "UTF-8", "-cp", cp, "-d", tests, *test_sources])
     print("Test Java Android...", flush=True)
     run([java, "-cp", os.pathsep.join(str(path) for path in [classes, tests, junit, hamcrest]),
-         "org.junit.runner.JUnitCore", "it.gestioneturni.tv.LocalAddressTest", "it.gestioneturni.tv.DiscoveryRulesTest"])
+         "org.junit.runner.JUnitCore", *["it.gestioneturni.tv." + source.stem for source in test_sources]])
 
     classes_jar = build_dir / "classes.jar"
     with zipfile.ZipFile(classes_jar, "w", compression=zipfile.ZIP_DEFLATED) as archive:
