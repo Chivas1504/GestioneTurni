@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -22,6 +24,7 @@ import android.widget.CheckBox;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
@@ -30,6 +33,10 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
     private TextView status;
+    private Button settings, audio;
+    private View focusHolder;
+    private boolean audioOn = true;
+    private final Runnable releaseFocus = () -> { if (focusHolder != null) focusHolder.requestFocus(); };
     private SharedPreferences preferences;
     private String primary = "", backup = "";
     private boolean resumed, pageReady;
@@ -62,24 +69,41 @@ public class MainActivity extends Activity {
         backup = preferences.getString("backup", "");
         automatic = preferences.getBoolean("automatic", true);
         lastServer = preferences.getString("last_server", "");
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(11, 45, 71));
-        LinearLayout bar = new LinearLayout(this);
-        bar.setPadding(16, 0, 16, 0);
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
-        status.setTextSize(14);
-        status.setText("Gestione Turni TV " + versionName() + " · protezione schermo attiva nell'app");
-        bar.addView(status, new LinearLayout.LayoutParams(0, 48, 1));
-        Button settings = new Button(this);
-        settings.setText("Impostazioni");
+        status.setTextSize(24);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(48, 32, 48, 32);
+        GradientDrawable statusBox = new GradientDrawable();
+        statusBox.setColor(Color.argb(220, 11, 45, 71));
+        statusBox.setCornerRadius(24);
+        status.setBackground(statusBox);
+        Button settings = cornerButton("Impostazioni");
         settings.setOnClickListener(v -> showSettings());
-        bar.addView(settings);
-        root.addView(bar);
+        audioOn = preferences.getBoolean("audio", true);
+        audio = cornerButton(audioLabel());
+        audio.setOnClickListener(v -> {
+            audioOn = !audioOn;
+            preferences.edit().putBoolean("audio", audioOn).apply();
+            audio.setText(audioLabel());
+            applyPageTweaks();
+        });
+        // Nessun pulsante evidenziato finche' non si usa il telecomando.
+        focusHolder = root;
+        root.setFocusable(true);
+        FrameLayout.LayoutParams statusPlace = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        FrameLayout.LayoutParams settingsPlace = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        settingsPlace.setMargins(16, 0, 0, 16);
+        FrameLayout.LayoutParams audioPlace = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        audioPlace.setMargins(0, 0, 16, 16);
         try { web = new WebView(this); }
         catch (RuntimeException error) {
-            status.setText("Motore web della TV non disponibile. Aggiorna il software della TV e riapri Gestione Turni TV.");
+            root.addView(status, statusPlace);
+            root.addView(settings, settingsPlace);
+            this.settings = settings;
+            showStatus("Motore web della TV non disponibile. Aggiorna il software della TV e riapri Gestione Turni TV.");
             setContentView(root);
             return;
         }
@@ -113,12 +137,83 @@ public class MainActivity extends Activity {
                 handler.removeCallbacks(loadTimeout);
                 handler.removeCallbacks(retry);
                 failures = 0;
-                status.setText("Gestione Turni TV " + versionName() + " · schermo mantenuto acceso · MENU o Indietro: opzioni");
+                status.setVisibility(View.GONE);
+                applyPageTweaks();
             }
         });
-        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(status, statusPlace);
+        root.addView(settings, settingsPlace);
+        root.addView(audio, audioPlace);
+        this.settings = settings;
+        // La pagina non prende il telecomando: le frecce vanno ai pulsanti nativi.
+        web.setFocusable(false);
+        web.setFocusableInTouchMode(false);
         setContentView(root);
+        root.requestFocus();
 
+    }
+
+    /** Pulsante d'angolo: discreto, ben visibile quando selezionato con il telecomando. */
+    private Button cornerButton(String text) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(12);
+        button.setAllCaps(false);
+        button.setTextColor(Color.WHITE);
+        button.setPadding(24, 8, 24, 8);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(Color.argb(200, 11, 45, 71));
+        box.setCornerRadius(16);
+        button.setBackground(box);
+        button.setAlpha(0.35f);
+        button.setOnFocusChangeListener((v, focused) -> {
+            v.setAlpha(focused ? 1f : 0.35f);
+            box.setStroke(focused ? 4 : 0, Color.WHITE);
+        });
+        return button;
+    }
+
+    private String audioLabel() {
+        return audioOn ? "Audio attivo" : "Audio disattivato";
+    }
+
+    /** Pagina pulita (senza scritte tecniche e pulsante audio web) e suono secondo la scelta salvata. */
+    private void applyPageTweaks() {
+        if (web == null) return;
+        web.evaluateJavascript("(function(){if(!document.getElementById('tvClean')){"
+            + "var s=document.createElement('style');s.id='tvClean';"
+            + "s.textContent='footer,#audioButton{display:none!important}';document.head.appendChild(s);}"
+            + "var a=document.getElementById('turnSound');if(a)a.muted=" + (!audioOn) + ";})()", null);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        boolean arrow = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT
+            || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
+            || key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
+        if (arrow && settings != null) {
+            handler.removeCallbacks(releaseFocus);
+            handler.postDelayed(releaseFocus, 10000);
+            if (focusHolder != null && focusHolder.hasFocus() && !settings.hasFocus()
+                    && (audio == null || !audio.hasFocus())) {
+                // Primo tasto: seleziona un pulsante (destra -> audio, altrimenti impostazioni).
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (key == KeyEvent.KEYCODE_DPAD_RIGHT && audio != null) audio.requestFocus();
+                    else settings.requestFocus();
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /** Messaggio al centro dello schermo, visibile solo finche' il display non e' collegato. */
+    private void showStatus(String text) {
+        status.setText(text);
+        status.setVisibility(View.VISIBLE);
     }
 
     private void immersive() {
@@ -154,7 +249,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(monitor);
         pageReady = false;
         failures++;
-        handler.post(() -> status.setText("PC non raggiungibile · nuovo tentativo automatico tra 5 secondi"));
+        handler.post(() -> showStatus("PC non raggiungibile · nuovo tentativo automatico tra 5 secondi"));
         handler.removeCallbacks(retry);
         if (resumed) handler.postDelayed(retry, 5000);
     }
@@ -167,7 +262,7 @@ public class MainActivity extends Activity {
         int token = ++generation;
         final boolean auto = automatic;
         final String first = primary, second = backup, last = lastServer;
-        status.setText(auto ? "Ricerca automatica del PC dello studio..." : "Connessione al PC...");
+        showStatus(auto ? "Ricerca automatica del PC dello studio..." : "Connessione al PC...");
         network.execute(() -> {
             final String selected = DiscoveryRules.resolve(auto, ServerDiscovery::discover,
                 ServerDiscovery::reachable, last, first, second);
@@ -175,7 +270,7 @@ public class MainActivity extends Activity {
                 if (!resumed || token != generation) return;
                 connecting = false;
                 if (selected == null) {
-                    status.setText("Nessun PC disponibile. Apri Gestione Turni sul PC: riprovo automaticamente.");
+                    showStatus("Nessun PC disponibile. Apri Gestione Turni sul PC: riprovo automaticamente.");
                     handler.postDelayed(retry, 5000);
                     return;
                 }
@@ -183,7 +278,7 @@ public class MainActivity extends Activity {
                 lastServer = selected;
                 preferences.edit().putString("last_server", selected).apply();
                 pageReady = true;
-                status.setText("Collegamento al display dello studio...");
+                showStatus("Collegamento al display dello studio...");
                 web.loadUrl(selected);
                 handler.removeCallbacks(loadTimeout);
                 handler.postDelayed(loadTimeout, 12000);
@@ -228,7 +323,7 @@ public class MainActivity extends Activity {
         second.setHint("Secondo PC (facoltativo)");
         second.setText(backup);
         form.addView(second);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Collegamento allo studio")
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Gestione Turni TV " + versionName() + " · collegamento")
             .setView(form).setPositiveButton("Salva e apri", null).setNegativeButton("Annulla", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String next = first.getText().toString().trim().isEmpty() && auto.isChecked() ? "" : LocalAddress.normalise(first.getText().toString());
@@ -246,7 +341,7 @@ public class MainActivity extends Activity {
         dialog.show();
     }
     private void options() {
-        new AlertDialog.Builder(this).setTitle("Gestione Turni TV")
+        new AlertDialog.Builder(this).setTitle("Gestione Turni TV " + versionName())
             .setItems(new String[]{"Collegamento automatico / indirizzi", "Ricarica display", "Esci"}, (dialog, which) -> {
                 if (which == 0) showSettings();
                 else if (which == 1) { failures = 0; loadDisplay(); }
