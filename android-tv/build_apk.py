@@ -119,6 +119,8 @@ def build(java_home: Path, sdk: Path, cache: Path):
     for resource in resources.rglob("*"):
         if resource.is_file():
             (linked / "res" / resource.parent.name).mkdir(parents=True, exist_ok=True)
+            # AAPT2 aggiunge -v4 alle cartelle con densita' (es. drawable-xhdpi-v4).
+            (linked / "res" / (resource.parent.name + "-v4")).mkdir(parents=True, exist_ok=True)
     # Directory output also avoids native ZIP-writer failures in restricted hosts.
     # Python packages the compiled resources with the standard ZIP implementation.
     run([aapt, "link", "--output-to-dir", "--manifest", manifest_file, "-I", platform, "-o", linked, *flats])

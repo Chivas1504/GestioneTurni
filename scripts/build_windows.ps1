@@ -21,7 +21,9 @@ if (-not $SaltaTest) { & (Join-Path $PSScriptRoot 'test_tutto.ps1') }
 
 Write-Host '== PyInstaller' -ForegroundColor Cyan
 $dist = Join-Path $root 'dist'
-& $python -m PyInstaller --noconfirm --clean --distpath $dist --workpath (Join-Path $root 'build\pyinstaller') (Join-Path $root 'packaging\GestioneTurni.spec')
+# File temporanei fuori da OneDrive: OneDrive puo' bloccare la loro cancellazione (--clean).
+$work = Join-Path $env:TEMP 'GestioneTurni-pyinstaller'
+& $python -m PyInstaller --noconfirm --clean --distpath $dist --workpath $work (Join-Path $root 'packaging\GestioneTurni.spec')
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller non riuscito.' }
 $exe = Join-Path $dist 'GestioneTurni\GestioneTurni.exe'
 
