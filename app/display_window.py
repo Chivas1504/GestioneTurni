@@ -18,7 +18,13 @@ from PySide6.QtWidgets import (
 
 from app.resources import app_icon
 from app.shared_state import SharedState
-from app.values import clean_queue_mode, clean_queue_prefix, clean_surname, safe_number
+from app.values import (
+    clean_queue_mode,
+    clean_queue_prefix,
+    clean_surname,
+    clean_waiting_message,
+    safe_number,
+)
 
 
 class DoctorDisplayCard(QFrame):
@@ -225,6 +231,14 @@ class DisplayWindow(QMainWindow):
         self.footer_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.footer_label.setWordWrap(True)
 
+        # Avviso scritto dai medici per la sala d'attesa.
+        self.notice_label = QLabel()
+        self.notice_label.setObjectName("displayNotice")
+        self.notice_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.notice_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.notice_label.setWordWrap(True)
+        self.notice_label.hide()
+
         main_layout = QVBoxLayout(central_widget)
         main_layout.setContentsMargins(42, 24, 42, 26)
         main_layout.setSpacing(18)
@@ -232,6 +246,7 @@ class DisplayWindow(QMainWindow):
         main_layout.addWidget(self.header_line)
         main_layout.addWidget(self.empty_container, stretch=1)
         main_layout.addWidget(self.cards_container, stretch=1)
+        main_layout.addWidget(self.notice_label)
         main_layout.addWidget(self.footer_line)
         main_layout.addWidget(self.footer_label)
 
@@ -332,6 +347,16 @@ class DisplayWindow(QMainWindow):
                 font-weight: 600;
             }
 
+            QLabel#displayNotice {
+                background-color: #fff4d6;
+                border: 2px solid #f0c75e;
+                border-radius: 14px;
+                color: #5a4300;
+                font-size: 30px;
+                font-weight: 600;
+                padding: 14px 28px;
+            }
+
             QLabel#displayFooter {
                 color: #526e7a;
                 font-size: 22px;
@@ -355,6 +380,7 @@ class DisplayWindow(QMainWindow):
         if not isinstance(complete_state, dict):
             return
 
+        self._update_notice(complete_state)
         active_doctors = self._extract_active_doctors(complete_state)
 
         if not active_doctors:
@@ -362,6 +388,17 @@ class DisplayWindow(QMainWindow):
             return
 
         self._show_active_queues(active_doctors)
+
+    def _update_notice(self, complete_state: dict[str, Any]) -> None:
+        messages: list[str] = []
+        for doctor_state in complete_state.values():
+            if not isinstance(doctor_state, dict):
+                continue
+            message = clean_waiting_message(doctor_state.get("waiting_message", ""))
+            if message and message not in messages:
+                messages.append(message)
+        self.notice_label.setText("  ·  ".join(messages))
+        self.notice_label.setVisible(bool(messages))
 
     def _extract_active_doctors(self, complete_state: dict[str, Any]) -> list[dict[str, Any]]:
         active_doctors: list[dict[str, Any]] = []

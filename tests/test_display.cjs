@@ -10,7 +10,7 @@ let payload = { role: 'server', server_address: '192.168.1.10', candidates: [],
   state: { doctor1: { doctor_id: 'doctor1', doctor_name: 'Medico', queue_active: true,
     queue_mode: 'number', number: 1 } } };
 const elements = {};
-for (const name of ['content','technical','clock','audioButton','turnSound','wakePulse']) {
+for (const name of ['content','technical','clock','audioButton','turnSound','wakePulse','notice']) {
   let inner = '';
   elements[name] = { id: name, className: '', writes: 0, style: {}, volume: 1,
     get innerHTML() { return inner; },
@@ -75,6 +75,19 @@ payload.state.doctor1.current_surname = '<script>alert(1)</script>';
 poll();
 assert.match(elements.content.innerHTML, /&lt;SCRIPT&gt;/);
 assert.doesNotMatch(elements.content.innerHTML, /<script>/);
+assert.equal(elements.notice.style.display, 'none', 'no notice by default');
+payload.state.doctor1.waiting_message = 'Ritardo di <b>20</b> minuti';
+payload.state.doctor2 = { doctor_id: 'doctor2', queue_active: false, waiting_message: 'Ritardo di <b>20</b> minuti' };
+poll();
+assert.equal(elements.notice.style.display, 'block', 'notice shown');
+assert.equal(elements.notice.innerHTML, 'Ritardo di &lt;b&gt;20&lt;/b&gt; minuti', 'notice escaped and not repeated');
+const noticeWrites = elements.notice.writes;
+poll();
+assert.equal(elements.notice.writes, noticeWrites, 'unchanged notice must not rebuild DOM');
+delete payload.state.doctor2;
+payload.state.doctor1.waiting_message = '';
+poll();
+assert.equal(elements.notice.style.display, 'none', 'notice removed');
 reachable = false;
 now += 6000;
 poll();
@@ -89,4 +102,4 @@ assert.match(elements.content.innerHTML, /In attesa/);
 const emptyWrites = elements.content.writes;
 poll();
 assert.equal(elements.content.writes, emptyWrites);
-console.log('Display JS: 10 scenari verificati (render, audio, richiamo, escaping, orologio, disconnessione e ripristino).');
+console.log('Display JS: 11 scenari verificati (render, audio, richiamo, escaping, avviso, orologio, disconnessione e ripristino).');

@@ -396,6 +396,10 @@ class UpdateChecker(QObject):
 
 
 class UpdateManager(QObject):
+    # Controllo automatico: l'aggiornamento trovato viene segnalato senza finestre,
+    # l'utente decide quando installarlo (offer_update).
+    automatic_update_found = Signal(object)
+
     def __init__(self, parent_window):
         super().__init__(parent_window)
 
@@ -433,6 +437,14 @@ class UpdateManager(QObject):
     # =====================================================
 
     def on_update_available(self, release):
+
+        if self.automatic_check:
+            self.automatic_update_found.emit(release)
+            return
+
+        self.offer_update(release)
+
+    def offer_update(self, release):
 
         version = release["version"]
 

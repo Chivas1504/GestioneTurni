@@ -8,6 +8,7 @@ from app.values import (
     clean_queue_mode,
     clean_queue_prefix,
     clean_surname,
+    clean_waiting_message,
     optional_number,
     optional_timestamp,
 )
@@ -141,6 +142,8 @@ def normalise_doctor_state(
         "patient_prefix": patient_prefix,
         "patient_paused_at": patient_paused_at,
         "recalled_at": recalled_at,
+        # Avviso scritto dal medico per la sala d'attesa (vuoto = nessun avviso).
+        "waiting_message": clean_waiting_message(doctor_state.get("waiting_message", "")),
         "online": bool(doctor_state.get("online", True)),
         "updated_at": updated_at,
     }

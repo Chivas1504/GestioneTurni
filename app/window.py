@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLayout,
     QMainWindow,
@@ -30,7 +31,8 @@ from app.patient_time_warning_dialog import PatientTimeWarningDialog
 from app.resources import app_icon
 from app.studio_card import StudioCard
 from app.styles import APP_STYLE
-from app.values import safe_number
+from app.updater import UpdateManager
+from app.values import WAITING_MESSAGE_MAX_LENGTH, safe_number
 from app.version import APP_NAME, APP_VERSION
 from app.web_display_server import WEB_DISPLAY_PORT
 
@@ -104,6 +106,7 @@ class MainWindow(QMainWindow):
         self._build_queue_controls()
         self._build_action_controls()
         self._build_network_area()
+        self._build_update_button()
         self._build_settings_button()
         self._build_shortcuts()
         self._build_layout(central_widget)
@@ -114,6 +117,7 @@ class MainWindow(QMainWindow):
         self.update_queue_ui()
         self._update_network_summary()
         self._connect_controller()
+        self._start_automatic_update_checks()
 
     def _build_header(self) -> None:
         self.title_label = QLabel("Ambulatorio")
@@ -359,6 +363,14 @@ class MainWindow(QMainWindow):
         self.network_summary_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.network_summary_label.setFixedHeight(26)
 
+    def _build_update_button(self) -> None:
+        # Nascosto finche' il controllo automatico non trova una versione nuova.
+        self.update_available_button = QPushButton()
+        self.update_available_button.setObjectName("updateAvailableButton")
+        self.update_available_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_available_button.clicked.connect(self._install_available_update)
+        self.update_available_button.hide()
+
     def _build_settings_button(self) -> None:
         self.settings_button = QPushButton("Impostazioni")
         self.settings_button.setObjectName("settingsButton")
@@ -374,6 +386,36 @@ class MainWindow(QMainWindow):
         self.bottom_buttons_layout.setSpacing(12)
         self.bottom_buttons_layout.addWidget(self.settings_button, stretch=2)
         self.bottom_buttons_layout.addWidget(self.about_button, stretch=1)
+
+    # Primo controllo poco dopo l'avvio, poi ogni 6 ore (il PC resta acceso tutto il giorno).
+    UPDATE_FIRST_CHECK_MS = 30_000
+    UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
+
+    def _start_automatic_update_checks(self) -> None:
+        """Avvisa da solo quando c'e' un aggiornamento, come "Controlla aggiornamenti"."""
+        self._available_release = None
+        self.update_manager = UpdateManager(self)
+        self.update_manager.automatic_update_found.connect(self._on_automatic_update_found)
+        self._update_timer = QTimer(self)
+        self._update_timer.timeout.connect(self._check_updates_automatically)
+        self._update_timer.start(self.UPDATE_CHECK_INTERVAL_MS)
+        QTimer.singleShot(self.UPDATE_FIRST_CHECK_MS, self._check_updates_automatically)
+
+    def _check_updates_automatically(self) -> None:
+        self.update_manager.check_for_updates(manual=False)
+
+    def _on_automatic_update_found(self, release: object) -> None:
+        if not isinstance(release, dict):
+            return
+        self._available_release = release
+        self.update_available_button.setText(
+            f"Nuova versione {release.get('version', '')}\nClicca per installare"
+        )
+        self.update_available_button.show()
+
+    def _install_available_update(self) -> None:
+        if self._available_release is not None:
+            self.update_manager.offer_update(self._available_release)
 
     def _build_shortcuts(self) -> None:
         self.dashboard_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
@@ -442,6 +484,7 @@ class MainWindow(QMainWindow):
         nav.addWidget(self.history_button)
         nav.addWidget(self.display_button)
         nav.addStretch()
+        nav.addWidget(self.update_available_button)
         nav.addWidget(self.settings_button)
         nav.addWidget(self.about_button)
         version = QLabel(f"Versione {APP_VERSION}")
@@ -524,6 +567,7 @@ class MainWindow(QMainWindow):
         timer_row.addLayout(timer_labels, 1)
         timer_row.addWidget(self.patient_pause_button)
         self.main_layout.addWidget(timer_panel)
+        self._build_waiting_message_panel()
 
         tv_panel = QFrame()
         tv_panel.setObjectName("tvPanel")
@@ -563,6 +607,54 @@ class MainWindow(QMainWindow):
         )
         self.queue_button.setFixedWidth(144)
         self.queue_status_label.setMinimumWidth(104)
+
+    def _build_waiting_message_panel(self) -> None:
+        """Avviso per la sala d'attesa: compare sul display sotto le chiamate."""
+        panel = QFrame()
+        panel.setObjectName("timerPanel")
+        row = QHBoxLayout(panel)
+        row.setContentsMargins(20, 12, 20, 12)
+        labels = QVBoxLayout()
+        labels.setSpacing(3)
+        heading = QLabel("AVVISO IN SALA D'ATTESA")
+        heading.setObjectName("panelEyebrow")
+        self.waiting_message_label = QLabel()
+        self.waiting_message_label.setObjectName("patientTimerLabel")
+        self.waiting_message_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.waiting_message_label.setWordWrap(True)
+        labels.addWidget(heading)
+        labels.addWidget(self.waiting_message_label)
+        row.addLayout(labels, 1)
+        self.waiting_message_button = QPushButton("Scrivi avviso")
+        self.waiting_message_button.clicked.connect(self._edit_waiting_message)
+        self.clear_waiting_message_button = QPushButton("Togli avviso")
+        self.clear_waiting_message_button.clicked.connect(
+            lambda: self.controller.set_waiting_message("")
+        )
+        row.addWidget(self.waiting_message_button)
+        row.addWidget(self.clear_waiting_message_button)
+        self.main_layout.addWidget(panel)
+        self._show_waiting_message(self.controller.get_waiting_message())
+
+    def _show_waiting_message(self, message: str) -> None:
+        active = bool(message)
+        self.waiting_message_label.setText(message if active else "Nessun avviso")
+        self.waiting_message_label.setProperty("active", active)
+        self._refresh_widget_style(self.waiting_message_label)
+        self.waiting_message_button.setText("Modifica avviso" if active else "Scrivi avviso")
+        self.clear_waiting_message_button.setVisible(active)
+
+    def _edit_waiting_message(self) -> None:
+        text, accepted = QInputDialog.getText(
+            self,
+            "Avviso in sala d'attesa",
+            "Testo mostrato sul display sotto le chiamate "
+            f"(massimo {WAITING_MESSAGE_MAX_LENGTH} caratteri).\n"
+            "Esempio: La dottoressa e' in ritardo di circa 20 minuti.",
+            text=self.controller.get_waiting_message(),
+        )
+        if accepted:
+            self.controller.set_waiting_message(text)
 
     def _update_navigation(self) -> None:
         for name, button in (
@@ -718,6 +810,7 @@ class MainWindow(QMainWindow):
         )[:60]
 
         queue_active = bool(local_state.get("queue_active", self.queue_active))
+        self._show_waiting_message(str(local_state.get("waiting_message", "")))
 
         if doctor_name:
             self.doctor_name = doctor_name
@@ -831,7 +924,12 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _additional_style() -> str:
-        return ""
+        return (
+            "QPushButton#updateAvailableButton { background: #147d75; color: #ffffff;"
+            " font-weight: 600; border: none; border-radius: 8px; padding: 8px 12px;"
+            " text-align: left; }"
+            "QPushButton#updateAvailableButton:hover { background: #0f5f59; }"
+        )
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.controller.close()

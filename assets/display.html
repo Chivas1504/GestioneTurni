@@ -84,6 +84,8 @@
         .empty p, .connection p { color: #667d89; font-size: 32px; font-size: clamp(22px, 2.2vw, 38px); margin: 0; }
         /* Dettagli tecnici (server, versione, protezione schermo) nascosti: schermo pulito. */
         footer { display: none; }
+        /* Avviso scritto dai medici per la sala d'attesa. */
+        #notice { display: none; margin-top: 2vh; padding: 1.6vh 3vw; border-radius: 14px; background: #fff4d6; border: 2px solid #f0c75e; color: #5a4300; font-size: 30px; font-size: clamp(22px, 2.4vw, 44px); font-weight: 600; line-height: 1.25; text-align: center; }
         #technical { opacity: .75; }
         #audioButton {
             position: fixed;
@@ -143,6 +145,7 @@
         <h1>Connessione in corso</h1>
         <p>Ricerca del computer che gestisce i turni…</p>
     </main>
+    <div id="notice" role="status"></div>
     <footer><span id="technical">Display automatico</span>&nbsp;&nbsp;·&nbsp;&nbsp;<span>Display __APP_VERSION__</span></footer>
 </div>
 <button id="audioButton" type="button">ATTIVA AUDIO</button>
@@ -164,6 +167,8 @@
     var audioButton = document.getElementById("audioButton");
     var turnSound = document.getElementById("turnSound");
     var wakePulse = document.getElementById("wakePulse");
+    var notice = document.getElementById("notice");
+    var lastNotice = null;
 
     var audioEnabled = false;
     var previousTurns = {};
@@ -621,6 +626,24 @@
         }
     }
 
+    /* Avvisi dei medici (anche con la coda chiusa), senza ripetizioni. */
+    function updateNotice(state) {
+        var messages = [];
+        var key;
+        var text;
+        for (key in state) {
+            if (Object.prototype.hasOwnProperty.call(state, key) && state[key]) {
+                text = trimText(state[key].waiting_message || "");
+                if (text && messages.indexOf(text) < 0) { messages.push(text); }
+            }
+        }
+        text = messages.join("  ·  ");
+        if (text === lastNotice) { return; }
+        lastNotice = text;
+        notice.innerHTML = escapeHtml(text);
+        notice.style.display = text ? "block" : "none";
+    }
+
     function render(payload) {
         if (typeof payload.server_epoch_ms === "number") {
             serverTimeOffset = payload.server_epoch_ms - new Date().getTime();
@@ -641,6 +664,7 @@
         }
 
         updateTurnSound(activeDoctors);
+        updateNotice(state);
 
         if (!activeDoctors.length) {
             content.id = "content";
@@ -687,6 +711,7 @@
         lastRenderedHtml = null;
         content.id = "content";
         content.className = "connection";
+        updateNotice({});
         content.innerHTML = "<h1>Connessione in corso</h1>" +
             "<p>Il server sta cambiando oppure non è raggiungibile. Riprovo automaticamente…</p>";
         updateWakeLockDiagnostic();

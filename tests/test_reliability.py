@@ -846,5 +846,38 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(controller.get_current_patient_timer()["active"])
 
 
+class WaitingMessageTests(unittest.TestCase):
+    def test_message_is_cleaned_and_limited(self):
+        from app.values import WAITING_MESSAGE_MAX_LENGTH, clean_waiting_message
+
+        self.assertEqual(
+            clean_waiting_message("  Ritardo\n di\t20 minuti\x00 "), "Ritardo di 20 minuti"
+        )
+        self.assertEqual(clean_waiting_message(None), "")
+        self.assertEqual(len(clean_waiting_message("x" * 500)), WAITING_MESSAGE_MAX_LENGTH)
+
+    def test_message_travels_with_doctor_state_and_survives_other_updates(self):
+        from app.protocol import create_doctor_update, get_payload
+
+        state = SharedState("medicoA", "A")
+        state.update_local(waiting_message="Studio chiuso alle 13")
+        state.update_local(number=4)
+        state.update_local_patient_timer(started_at=None, patient_number=None)
+        doctor = state.get_local_doctor()
+        self.assertEqual(doctor["waiting_message"], "Studio chiuso alle 13")
+        # Passa invariato nel messaggio di rete verso il Server e negli altri PC.
+        sent = get_payload(create_doctor_update(doctor))["doctor"]
+        server = SharedState("medicoB", "B")
+        server.apply_remote_doctor(sent)
+        self.assertEqual(server.get_doctor("medicoA")["waiting_message"], "Studio chiuso alle 13")
+        state.update_local(waiting_message="")
+        self.assertEqual(state.get_local_doctor()["waiting_message"], "")
+
+    def test_old_pc_state_without_message_is_accepted(self):
+        state = SharedState("medicoA", "A")
+        state.apply_complete_state({"medicoB": {"doctor_id": "medicoB", "number": 3}})
+        self.assertEqual(state.get_doctor("medicoB")["waiting_message"], "")
+
+
 if __name__ == "__main__":
     unittest.main()

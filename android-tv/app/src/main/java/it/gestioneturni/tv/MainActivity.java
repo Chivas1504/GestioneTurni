@@ -45,6 +45,10 @@ public class MainActivity extends Activity {
     private Button settings, audio;
     private View focusHolder;
     private boolean audioOn = true;
+    // Controllo automatico degli aggiornamenti: poco dopo l'avvio, poi ogni 6 ore.
+    private static final long UPDATE_FIRST_CHECK_MS = 60_000L, UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
+    private boolean updateReady;
+    private final Runnable autoUpdate = () -> autoCheckUpdates();
     private final Runnable releaseFocus = () -> { if (focusHolder != null) focusHolder.requestFocus(); };
     private SharedPreferences preferences;
     private String primary = "", backup = "";
@@ -182,7 +186,8 @@ public class MainActivity extends Activity {
         button.setBackground(box);
         button.setAlpha(0.35f);
         button.setOnFocusChangeListener((v, focused) -> {
-            v.setAlpha(focused ? 1f : 0.35f);
+            // Con un aggiornamento pronto il pulsante Impostazioni resta ben visibile.
+            v.setAlpha(focused || (v == settings && updateReady) ? 1f : 0.35f);
             box.setStroke(focused ? 4 : 0, Color.WHITE);
         });
         return button;
@@ -239,6 +244,31 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         if (web != null) { web.onResume(); web.setKeepScreenOn(true); loadDisplay(); }
+        handler.postDelayed(autoUpdate, UPDATE_FIRST_CHECK_MS);
+    }
+
+    /** Senza finestre (coprirebbero il display): se c'e' una versione nuova lo segnala il pulsante Impostazioni. */
+    private void autoCheckUpdates() {
+        if (!resumed) return;
+        final String current = versionName();
+        updates.execute(() -> {
+            try {
+                UpdateRules.Asset found = TvUpdater.latest(current);
+                if (found != null) handler.post(() -> markUpdateReady(found.version));
+            } catch (Exception ignored) {
+                // Nessuna connessione o GitHub non raggiungibile: si riprova al prossimo controllo.
+            }
+        });
+        handler.postDelayed(autoUpdate, UPDATE_CHECK_INTERVAL_MS);
+    }
+
+    private void markUpdateReady(String version) {
+        if (settings == null) return;
+        updateReady = true;
+        settings.setText("Aggiornamento disponibile (" + version + ")");
+        settings.setAlpha(1f);
+        if (settings.getBackground() instanceof GradientDrawable)
+            ((GradientDrawable) settings.getBackground()).setColor(Color.rgb(20, 125, 117));
     }
     @Override protected void onPause() {
         resumed = false;

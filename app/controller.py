@@ -24,6 +24,7 @@ from app.values import (
     clean_queue_mode,
     clean_queue_prefix,
     clean_surname,
+    clean_waiting_message,
     optional_number,
     optional_timestamp,
     safe_number,
@@ -527,6 +528,21 @@ class AppController(QObject):
 
     def get_current_surname(self) -> str:
         return self.current_surname
+
+    def get_waiting_message(self) -> str:
+        return str(self.shared_state.get_local_doctor().get("waiting_message", ""))
+
+    def set_waiting_message(self, message: str) -> str:
+        """Avviso per la sala d'attesa, mostrato sul display finche' non viene tolto.
+
+        Non viene salvato su disco: alla chiusura del programma l'avviso sparisce.
+        """
+        clean = clean_waiting_message(message)
+        LOGGER.info(
+            "Avviso sala d'attesa %s: %s", self.doctor_id, "impostato" if clean else "rimosso"
+        )
+        self.shared_state.update_local(waiting_message=clean)
+        return clean
 
     def set_queue_active(self, queue_active: bool) -> None:
         new_queue_active = bool(queue_active)
