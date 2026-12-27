@@ -7,8 +7,8 @@ android {
         applicationId = "it.gestioneturni.tv"
         minSdk = 23
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.1.5"
+        versionCode = 8
+        versionName = "1.1.6"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
