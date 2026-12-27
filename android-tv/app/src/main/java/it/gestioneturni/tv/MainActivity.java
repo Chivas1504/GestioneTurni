@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         updates.execute(() -> {
             try {
                 UpdateRules.Asset found = TvUpdater.latest(current);
-                if (found != null) handler.post(() -> markUpdateReady(found.version));
+                if (found != null) handler.post(this::markUpdateReady);
             } catch (Exception ignored) {
                 // Nessuna connessione o GitHub non raggiungibile: si riprova al prossimo controllo.
             }
@@ -262,10 +262,10 @@ public class MainActivity extends Activity {
         handler.postDelayed(autoUpdate, UPDATE_CHECK_INTERVAL_MS);
     }
 
-    private void markUpdateReady(String version) {
+    private void markUpdateReady() {
         if (settings == null) return;
         updateReady = true;
-        settings.setText("Aggiornamento disponibile (" + version + ")");
+        settings.setText("Aggiornamento disponibile");
         settings.setAlpha(1f);
         if (settings.getBackground() instanceof GradientDrawable)
             ((GradientDrawable) settings.getBackground()).setColor(Color.rgb(20, 125, 117));
