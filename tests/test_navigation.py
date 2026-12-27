@@ -132,6 +132,23 @@ class NavigationTests(unittest.TestCase):
         combo.setCurrentIndex(0)
         self.assertEqual(self.controller.queue_prefix, "")
 
+    def test_automatic_update_check_shows_sidebar_button(self):
+        release = {"version": "9.9.9", "installer": {}}
+        manager = self.window.update_manager
+        manager.checker.check_async = lambda show_no_update=False: (
+            manager.checker.update_available.emit(release)
+        )
+        self.assertTrue(self.window.update_available_button.isHidden())
+        self.window._check_updates_automatically()
+        support.APP.processEvents()
+        self.assertFalse(self.window.update_available_button.isHidden())
+        self.assertIn("9.9.9", self.window.update_available_button.text())
+
+    def test_main_does_not_replace_window_update_manager(self):
+        # Un secondo UpdateManager creato in main.py scollegava il pulsante (bug della 1.16.0).
+        source = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
+        self.assertNotIn("update_manager", source)
+
 
 if __name__ == "__main__":
     unittest.main()

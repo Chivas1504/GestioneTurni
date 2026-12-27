@@ -12,7 +12,6 @@ from app.network import NetworkManager
 from app.paths import ensure_data_directories
 from app.resources import app_icon
 from app.storage import set_active_storage_profile
-from app.updater import UpdateManager
 from app.values import clean_queue_mode, clean_queue_prefix
 from app.version import APP_NAME, APP_VERSION
 from app.window import MainWindow
@@ -144,7 +143,6 @@ def main() -> None:
     window = MainWindow(controller)
     window.show()
     controller.start()
-    window.update_manager = UpdateManager(window)
 
     exit_code = app.exec()
     logging.info("Chiusura applicazione con codice %s", exit_code)
