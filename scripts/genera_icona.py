@@ -3,7 +3,7 @@
 - assets/gestione_turni.ico e .png (programma PC);
 - icona e banner della Home della TV (android-tv/app/src/main/res).
 
-Uso: .venv\\Scripts\\python.exe scripts\\genera_icona.py
+Uso: %USERPROFILE%\\.venvs\\GestioneTurni\\Scripts\\python.exe scripts\\genera_icona.py
 Sotto i 32 px il numero sarebbe illeggibile: si usa il biglietto senza testo.
 """
 

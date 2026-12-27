@@ -7,8 +7,10 @@ param([switch]$SaltaTest, [string]$CartellaInstaller)
 # 'Continue': i messaggi su stderr dei programmi esterni non sono errori; conta il codice di uscita.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $root '.venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $python)) { throw 'Ambiente .venv non trovato: creare con  python -m venv .venv  e  .venv\Scripts\pip install -r requirements.txt' }
+# Ambiente Python: fuori da OneDrive (%USERPROFILE%\.venvs\GestioneTurni), altrimenti .venv nel progetto.
+$python = @((Join-Path $env:USERPROFILE '.venvs\GestioneTurni\Scripts\python.exe'), (Join-Path $root '.venv\Scripts\python.exe')) |
+    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $python) { throw 'Ambiente Python non trovato: creare con  python -m venv "%USERPROFILE%\.venvs\GestioneTurni"  e installare  pip install -r requirements.txt' }
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 non trovato.' }
@@ -20,8 +22,8 @@ Write-Host "Gestione Turni $version" -ForegroundColor Cyan
 if (-not $SaltaTest) { & (Join-Path $PSScriptRoot 'test_tutto.ps1') }
 
 Write-Host '== PyInstaller' -ForegroundColor Cyan
-$dist = Join-Path $root 'dist'
-# File temporanei fuori da OneDrive: OneDrive puo' bloccare la loro cancellazione (--clean).
+# File intermedi fuori da OneDrive: occupano spazio nel cloud e OneDrive puo' bloccarne la cancellazione (--clean).
+$dist = Join-Path $env:TEMP 'GestioneTurni-dist'
 $work = Join-Path $env:TEMP 'GestioneTurni-pyinstaller'
 & $python -m PyInstaller --noconfirm --clean --distpath $dist --workpath $work (Join-Path $root 'packaging\GestioneTurni.spec')
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller non riuscito.' }
