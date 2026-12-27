@@ -142,7 +142,7 @@ class NavigationTests(unittest.TestCase):
         self.window._check_updates_automatically()
         support.APP.processEvents()
         self.assertFalse(self.window.update_available_button.isHidden())
-        self.assertIn("9.9.9", self.window.update_available_button.text())
+        self.assertIn("Aggiornamento disponibile", self.window.update_available_button.text())
 
     def test_main_does_not_replace_window_update_manager(self):
         # Un secondo UpdateManager creato in main.py scollegava il pulsante (bug della 1.16.0).

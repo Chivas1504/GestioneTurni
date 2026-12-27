@@ -408,9 +408,7 @@ class MainWindow(QMainWindow):
         if not isinstance(release, dict):
             return
         self._available_release = release
-        self.update_available_button.setText(
-            f"Nuova versione {release.get('version', '')}\nClicca per installare"
-        )
+        self.update_available_button.setText("Aggiornamento disponibile\nClicca per installare")
         self.update_available_button.show()
 
     def _install_available_update(self) -> None:
