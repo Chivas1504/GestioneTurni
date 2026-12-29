@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from app.accounts import AccountStore
 from app.config import load_config, save_config
+from app.display_link import DisplayLinkMonitor
 from app.history_storage import (
     end_daily_queue,
     record_patient_visit,
@@ -44,6 +45,8 @@ class AppController(QObject):
 
     settings_changed = Signal(object)
     patient_timer_changed = Signal(object)
+    # {"state": connected|disconnected|checking, "minutes": ...}: vedi app.display_link
+    display_link_changed = Signal(object)
 
     def __init__(self, account_store: AccountStore | None = None) -> None:
         super().__init__()
@@ -100,6 +103,11 @@ class AppController(QObject):
             local_address_provider=(lambda: self.network_manager.local_address),
             peer_addresses_provider=(lambda: self.network_manager.peer_addresses),
         )
+
+        # Stato della TV: controllato ogni 5 secondi dopo start().
+        self.display_link = DisplayLinkMonitor(self.doctor_id, time.monotonic())
+        self._display_link_timer = QTimer(self)
+        self._display_link_timer.timeout.connect(self.refresh_display_link)
 
         self.display_window = None
         self.history_window = None
@@ -209,9 +217,22 @@ class AppController(QObject):
         LOGGER.info("Avvio rete per il profilo %s", self.doctor_id)
         self.web_display_server.start()
         self.network_manager.start()
+        self._display_link_timer.start(5000)
+        self.refresh_display_link()
+
+    def refresh_display_link(self) -> dict[str, Any]:
+        """Aggiorna e segnala se la TV e' collegata a questo PC o a un altro PC dello studio."""
+        now = time.monotonic()
+        poll_age = self.web_display_server.seconds_since_display_poll()
+        if self.display_link.should_publish(poll_age, now):
+            self.shared_state.update_local(display_seen_at=time.time())
+        status = self.display_link.status(poll_age, now)
+        self.display_link_changed.emit(status)
+        return status
 
     def close(self) -> None:
         LOGGER.info("Chiusura controller per il profilo %s", self.doctor_id)
+        self._display_link_timer.stop()
         self.sync_manager.notify_local_disconnect()
         self.shared_state.mark_local_offline()
         self.network_manager.stop()
@@ -715,6 +736,7 @@ class AppController(QObject):
             return
         if not isinstance(complete_state, dict):
             return
+        self.display_link.observe_state(complete_state, time.monotonic())
 
         local_state = complete_state.get(self.doctor_id)
 

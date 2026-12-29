@@ -74,6 +74,7 @@ class SharedState(QObject):
                         "patient_prefix": "",
                         "patient_paused_at": None,
                         "waiting_message": "",
+                        "display_seen_at": None,
                         "online": False,
                         "updated_at": 0.0,
                     },
@@ -93,6 +94,7 @@ class SharedState(QObject):
         number: int | None = None,
         queue_active: bool | None = None,
         waiting_message: str | None = None,
+        display_seen_at: float | None = None,
         online: bool | None = None,
         broadcast: bool = True,
     ) -> None:
@@ -115,6 +117,8 @@ class SharedState(QObject):
                 current["queue_active"] = bool(queue_active)
             if waiting_message is not None:
                 current["waiting_message"] = waiting_message
+            if display_seen_at is not None:
+                current["display_seen_at"] = display_seen_at
             if online is not None:
                 current["online"] = bool(online)
             current["updated_at"] = time.time()

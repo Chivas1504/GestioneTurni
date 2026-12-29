@@ -144,6 +144,9 @@ def normalise_doctor_state(
         "recalled_at": recalled_at,
         # Avviso scritto dal medico per la sala d'attesa (vuoto = nessun avviso).
         "waiting_message": clean_waiting_message(doctor_state.get("waiting_message", "")),
+        # Ultima conferma (ora del PC che la invia) che la TV e' collegata a quel PC:
+        # gli altri PC guardano solo se cambia, non confrontano gli orologi.
+        "display_seen_at": optional_timestamp(doctor_state.get("display_seen_at")),
         "online": bool(doctor_state.get("online", True)),
         "updated_at": updated_at,
     }

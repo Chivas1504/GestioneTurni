@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from app.about_dialog import AboutDialog
 from app.controller import AppController
+from app.display_link import describe as describe_display_link
 from app.patient_time_warning_dialog import PatientTimeWarningDialog
 from app.resources import app_icon
 from app.studio_card import StudioCard
@@ -579,7 +581,12 @@ class MainWindow(QMainWindow):
         self.tv_address_label.setObjectName("tvAddress")
         self.tv_address_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.tv_address_label.setWordWrap(True)
+        # Se la TV e' collegata: si vede subito quando si scollega (es. Wi-Fi giu').
+        self.tv_link_label = QLabel()
+        self.tv_link_label.setObjectName("tvLinkStatus")
+        self.tv_link_label.setText(describe_display_link({"state": "checking"}))
         tv_labels.addWidget(tv_heading)
+        tv_labels.addWidget(self.tv_link_label)
         tv_labels.addWidget(self.tv_address_label)
         tv_row.addLayout(tv_labels, 1)
         self.copy_tv_button = QPushButton("Copia indirizzo")
@@ -781,6 +788,8 @@ class MainWindow(QMainWindow):
 
         self.controller.patient_timer_changed.connect(self.update_patient_timer)
 
+        self.controller.display_link_changed.connect(self.show_display_link)
+
     def on_shared_state_changed(self, complete_state: object) -> None:
         if not isinstance(complete_state, dict):
             return
@@ -914,6 +923,51 @@ class MainWindow(QMainWindow):
             self.tv_address_label.setText(self._tv_url or "Indirizzo disponibile all'avvio")
             self.copy_tv_button.setEnabled(bool(self._tv_url))
 
+    def show_display_link(self, status: object) -> None:
+        if not isinstance(status, dict) or not hasattr(self, "tv_link_label"):
+            return
+        text = describe_display_link(status)
+        state = str(status.get("state", ""))
+        self._alert_tv_lost(state, status.get("minutes"))
+        if self.tv_link_label.text() == text and self.tv_link_label.property("link") == state:
+            return
+        self.tv_link_label.setText(text)
+        self.tv_link_label.setProperty("link", state)
+        self._refresh_widget_style(self.tv_link_label)
+
+    def _alert_tv_lost(self, state: str, minutes: object) -> None:
+        """Una sola finestra per interruzione, solo a coda attiva e dopo almeno 1 minuto.
+
+        Non blocca il programma e si chiude da sola quando la TV torna collegata.
+        Se la TV non si e' mai collegata (es. spenta dal mattino) non avvisa.
+        """
+        if state == "connected":
+            self._tv_lost_alerted = False
+            if getattr(self, "_tv_lost_box", None) is not None:
+                self._tv_lost_box.close()
+                self._tv_lost_box = None
+            return
+        if (
+            state != "disconnected"
+            or not self.queue_active
+            or not isinstance(minutes, int)
+            or minutes < 1
+            or getattr(self, "_tv_lost_alerted", False)
+        ):
+            return
+        self._tv_lost_alerted = True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("TV della sala d'attesa")
+        box.setText("La TV della sala d'attesa non risulta collegata.")
+        box.setInformativeText(
+            "Controllare che la TV sia accesa e collegata alla stessa rete Wi-Fi di questo PC."
+        )
+        box.setStandardButtons(QMessageBox.StandardButton.Ok)
+        box.setModal(False)
+        box.show()
+        self._tv_lost_box = box
+
     @staticmethod
     def _refresh_widget_style(widget: QWidget) -> None:
         widget.style().unpolish(widget)
@@ -927,6 +981,9 @@ class MainWindow(QMainWindow):
             " font-weight: 600; border: none; border-radius: 8px; padding: 8px 12px;"
             " text-align: left; }"
             "QPushButton#updateAvailableButton:hover { background: #0f5f59; }"
+            "QLabel#tvLinkStatus { color: #8a9aa5; font-size: 13px; font-weight: 600; }"
+            'QLabel#tvLinkStatus[link="connected"] { color: #2f7d5b; }'
+            'QLabel#tvLinkStatus[link="disconnected"] { color: #b34935; }'
         )
 
     def closeEvent(self, event: QCloseEvent) -> None:

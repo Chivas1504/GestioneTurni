@@ -83,6 +83,19 @@ class WebDisplayServer:
         self._lock = threading.RLock()
         self._http_server: _ReusableThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
+        # Ultima richiesta di stato da un display (TV) diverso da questo PC (time.monotonic).
+        self._last_display_poll: float | None = None
+
+    def note_display_poll(self, client_address: str) -> None:
+        address = str(client_address or "")
+        # Un browser aperto su questo stesso PC non e' la TV della sala d'attesa.
+        if address.startswith("127.") or address in {"::1", self._local_address_provider()}:
+            return
+        self._last_display_poll = time.monotonic()
+
+    def seconds_since_display_poll(self) -> float | None:
+        last = self._last_display_poll
+        return None if last is None else max(0.0, time.monotonic() - last)
 
     def start(self) -> None:
         with self._lock:
@@ -141,6 +154,7 @@ class WebDisplayServer:
                     return
 
                 if path == "/api/state":
+                    owner.note_display_poll(self.client_address[0])
                     self._send_json(owner._build_payload())
                     return
 
